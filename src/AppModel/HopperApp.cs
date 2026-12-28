@@ -8,10 +8,11 @@ public sealed class HopperApp
 {
     private readonly IOutside outside;
 
-    public HopperApp(HopperEnvironment env, IOutside outside, IUiThread ui, Engine? engine = null)
+    /// <param name="shipped">The command line in the program folder.</param>
+    public HopperApp(HopperEnvironment env, IOutside outside, IUiThread ui, Engine? engine = null, string? shipped = null)
     {
         this.outside = outside;
-        Model = new(env, outside, ui, engine);
+        Model = new(env, outside, ui, engine, shipped);
         Popups = new(Model, ui);
         Tray = new(Model);
         Panel = new(Model);
@@ -34,16 +35,33 @@ public sealed class HopperApp
     public AboutModel About { get; }
 
     /// <summary>Reads the state for the first time and starts everything that runs by itself. The very first time it opens the welcome window.</summary>
-    public void Start() => Model.Start(() =>
+    /// <param name="silent">Windows started it at sign-in, or an update did in the background: no window opens, and Welcome waits for the user.</param>
+    /// <param name="ready">Comes once the state is known. True: the user has had the app before.</param>
+    public void Start(bool silent = false, Action<bool>? ready = null) => Model.Start(() =>
     {
         if (Model.Settings.Shortcut.Length > 0) Settings.General.Shortcut.Register();
-        if (Model.Settings.DidShowWelcome) return;
-        _ = Model.ChangeSettings(s => s with { DidShowWelcome = true });
-        outside.Show(AppWindow.Welcome);
+        ready?.Invoke(Model.Settings.DidShowWelcome);
+        if (openedAgain) StartedAgain();
+        else if (!silent) Welcomed();
     });
 
-    /// <summary>The user started the program while it runs: the settings open, the way in when the icon is hidden.</summary>
-    public void StartedAgain() => outside.Show(AppWindow.Settings);
+    private bool openedAgain;
+
+    /// <summary>The user started the program while it runs: the settings open, the way in when the icon is hidden. Welcome, when a silent start held it back.</summary>
+    public void StartedAgain()
+    {
+        // Whether Welcome was there is not known before the first look.
+        if (!Model.Loaded) openedAgain = true;
+        else if (!Welcomed()) outside.Show(AppWindow.Settings);
+    }
+
+    private bool Welcomed()
+    {
+        if (Model.Settings.DidShowWelcome) return false;
+        _ = Model.ChangeSettings(s => s with { DidShowWelcome = true });
+        outside.Show(AppWindow.Welcome);
+        return true;
+    }
 
     /// <summary>The program ends: nothing new starts. <see cref="WaitForWork"/> before it is gone.</summary>
     public void Stop() => Model.Stop();

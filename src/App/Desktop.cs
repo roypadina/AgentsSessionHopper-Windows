@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using PadinaDesign;
+using PadinaKit;
 using SessionHopper.App.Screens;
 
 namespace SessionHopper.App;
@@ -21,14 +22,17 @@ internal sealed class Desktop : IOutside, IDisposable
     private readonly Dictionary<AppWindow, PDWindow> opened = [];
     private PDPanelWindow? panel;
     private PDWindow? waiting;
-    private bool background, stopped, sleeping, locked;
+    private readonly StartOptions options;
+    private readonly KitParts kit;
+    private bool stopped, sleeping, locked;
 
-    internal Desktop(Application application, HopperEnvironment env, string executable, bool background, Action stopTaking)
+    internal Desktop(Application application, HopperEnvironment env, string executable, string shipped, StartOptions options, Action stopTaking)
     {
-        (this.application, this.background, this.stopTaking) = (application, background, stopTaking);
+        (this.application, this.options, this.stopTaking) = (application, options, stopTaking);
         windows = new WindowsDesktop(executable);
         var ui = new UiThread(application.Dispatcher);
-        app = new HopperApp(env, this, ui);
+        app = new HopperApp(env, this, ui, shipped: shipped);
+        kit = new KitParts(application, app, Quit, () => ShowsWindow);
         messages = new DesktopMessages();
         tray = new Tray(app.Tray);
         messages.Happened += SystemChanged;
@@ -41,29 +45,36 @@ internal sealed class Desktop : IOutside, IDisposable
 
     internal void Start()
     {
-        if (background) app.Model.PropertyChanged += FirstLook;
-        app.Start();
+        // Guide, reports and updates have windows that are made inside the kit. A card makes way for every one of them.
+        EventManager.RegisterClassHandler(typeof(PDWindow), FrameworkElement.LoadedEvent, new RoutedEventHandler((_, _) => { if (!stopped) kit.MakeWay(); }));
+        app.Start(options.Silent, ranBefore =>
+        {
+            kit.Begin(options.Outcome, ranBefore, options.Silent);
+            if (options.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
+        });
     }
 
-    private void FirstLook(object? sender, PropertyChangedEventArgs e)
+    /// <summary>A second start ended and left its words here.</summary>
+    internal void Told(StartOptions later)
     {
-        if (!app.Model.Loaded) return;
-        app.Model.PropertyChanged -= FirstLook;
-        // HopperApp asks for Welcome at the end of this first read.
-        application.Dispatcher.BeginInvoke(() => background = false);
+        if (later.Order == StartOptions.Quit) { Quit(); return; }
+        if (later.Order == StartOptions.Cleanup) return;
+        if (stopped) { waiting?.Bring(); return; }
+        if (later.Outcome is { } outcome) kit.Tell(outcome);
+        if (later.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
+        else if (!later.Silent)
+        {
+            kit.Guide.UserOpenedApp();
+            app.StartedAgain();
+        }
     }
 
-    internal void StartedAgain()
-    {
-        if (stopped) waiting?.Bring();
-        else app.StartedAgain();
-    }
+    /// <summary>A window of ours is on the screen.</summary>
+    private bool ShowsWindow => panel is not null || application.Windows.OfType<PDWindow>().Any(w => w.IsVisible);
 
     public void Show(AppWindow kind)
     {
         if (stopped) return;
-        if (kind == AppWindow.Welcome && background)
-            return;
         if (kind == AppWindow.Panel)
         {
             ShowPanel();
@@ -223,7 +234,6 @@ internal sealed class Desktop : IOutside, IDisposable
     {
         if (stopped) return;
         stopped = true;
-        app.Model.PropertyChanged -= FirstLook;
         // Before the model stops: Settings still stores where it stood.
         CloseWindows();
         app.Stop();
@@ -232,6 +242,7 @@ internal sealed class Desktop : IOutside, IDisposable
     private void CloseWindows()
     {
         popups.Dispose();
+        kit.Dispose();
         panel?.Close();
         foreach (var window in opened.Values.ToArray()) window.Close();
     }
@@ -255,6 +266,13 @@ internal sealed class Desktop : IOutside, IDisposable
     public void ShowFile(string path) => WindowsDesktop.ShowFile(path);
     public void Copy(string text) => WindowsDesktop.Copy(text);
     public void PlayAlert() => SystemSounds.Exclamation.Play();
+    public MenuEntry UpdateEntry => KitParts.Entry(UpdateMenu.Entry(kit.Updater));
+    public IReadOnlyList<MenuEntry> GuideEntries => [.. kit.Guide.MenuEntries().Select(KitParts.Entry)];
+    public IReadOnlyList<MenuEntry> CardEntries => [.. kit.Cards.Entries().Select(KitParts.Entry)];
+    public void ReportBug() => kit.Cards.Report.Show(FeedbackKind.Bug);
+    public void RequestFeature() => kit.Cards.Report.Show(FeedbackKind.Feature);
+    public void OpenSupport() => kit.Cards.OpenTip();
+    public void Count(string name, int by = 1) => kit.Usage.Count(name, by);
     public void Announce(string text) => messages.Announce(text);
     public double? ScreenRoom => sleeping || locked ? null : WindowsDesktop.ScreenRoom;
 

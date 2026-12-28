@@ -64,6 +64,20 @@ public interface IOutside
 
     void OpenLink(string url);
 
+    // MARK: The shared kit's windows. Without it (tests, pictures) the entries are there, and reports go to GitHub.
+
+    /// <summary>What the menus offer for updates: to look for one, or to install the one that was found.</summary>
+    MenuEntry UpdateEntry => new("Check for Updates…", Enabled: false);
+    /// <summary>The guide, and What's New once there is any.</summary>
+    IReadOnlyList<MenuEntry> GuideEntries => [new($"{AppWords.App} Guide")];
+    /// <summary>The answers of the card that shows now, for people without a mouse. Else empty.</summary>
+    IReadOnlyList<MenuEntry> CardEntries => [];
+    void ReportBug() => OpenLink(HopperInfo.Repo + "/issues");
+    void RequestFeature() => OpenLink(HopperInfo.Repo + "/issues/new?template=feature_request.yml");
+    void OpenSupport() => OpenLink(HopperInfo.KoFi);
+    /// <summary>One more of something for the anonymous report.</summary>
+    void Count(string name, int by = 1) { }
+
     /// <summary>Opens the file's folder with the file selected.</summary>
     void ShowFile(string path);
 
@@ -127,6 +141,7 @@ public class Engine
     public virtual ShellPlan PlanShell(HopperEnvironment env) => Setup.PlanShell(env);
     public virtual List<string> InstallShell(HopperEnvironment env) => Setup.InstallShell(env);
     public virtual List<string> RemoveShell(HopperEnvironment env) => Setup.RemoveShell(env);
+    public virtual void PlaceProgram(string shipped, HopperEnvironment env) => Platform.StandingProgram.Place(shipped, env.Paths.Root);
     public virtual string PlaceShim(HopperEnvironment env) => Setup.LinkShim(env.SelfPath, env.Home);
     public virtual List<string> Share(Profile profile, Profile first, bool dryRun) => Setup.Share(profile, first, dryRun);
     public virtual void RunOnWake(HopperEnvironment env) => EventLog.Wake(env.Paths);

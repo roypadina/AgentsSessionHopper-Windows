@@ -122,22 +122,46 @@ internal static unsafe partial class WindowsShellSetup
     {
         var folder = Path.GetDirectoryName(ShimPath(program))!;
         if (!Directory.Exists(folder)) Os.Files.MakePrivateFolder(folder);
-        foreach (var old in OldShims(folder)) FileIO.Remove(old);
+        RemoveOld(folder);
         var missing = MissingShims(program);
         foreach (var shim in missing)
-        {
-            // A copy cannot be deleted while a session runs from it, only renamed. The renamed ones go the next time.
-            try { Os.Files.Remove(shim); }
-            catch (Exception e) when (FileIO.IsFileError(e)) { Os.Files.Take(shim, Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(shim)}.old-{Guid.NewGuid():N}")); }
-            if (!OperatingSystem.IsWindows() || !CreateHardLink(shim, program, 0)) File.Copy(program, shim);
-        }
+            Swap(shim, next => { if (!OperatingSystem.IsWindows() || !CreateHardLink(next, program, 0)) File.Copy(program, next); });
         return missing.Count > 0;
+    }
+
+    /// <summary>
+    /// Puts a new file at <paramref name="at"/> in two renames. One that a session runs from cannot be deleted, only renamed; the renamed ones go
+    /// the next time. Whatever fails, the one that was there is there again.
+    /// </summary>
+    internal static void Swap(string at, Action<string> make)
+    {
+        var name = Path.Combine(Path.GetDirectoryName(at)!, Path.GetFileNameWithoutExtension(at));
+        var mark = Guid.NewGuid().ToString("N");
+        string next = $"{name}.new-{mark}", old = $"{name}.old-{mark}";
+        try
+        {
+            make(next);
+            var had = Os.Files.Take(at, old);
+            try { if (!Os.Files.Take(next, at)) throw new IOException($"{next} is gone"); }
+            catch when (had)
+            {
+                Os.Files.Take(old, at);
+                throw;
+            }
+        }
+        finally { FileIO.Remove(next); }
+        FileIO.Remove(old);
+    }
+
+    internal static void RemoveOld(string folder)
+    {
+        foreach (var old in OldShims(folder)) FileIO.Remove(old);
     }
 
     private static List<string> MissingShims(string program) => [.. new[] { ShimPath(program), CommandPath(program) }.Where(shim => !IsCurrent(shim, program))];
 
     /// <summary>The same file, or a copy of it.</summary>
-    private static bool IsCurrent(string shim, string program)
+    internal static bool IsCurrent(string shim, string program)
     {
         if (!File.Exists(shim)) return false;
         if (Os.Files.Same(shim, program)) return true;
@@ -145,7 +169,7 @@ internal static unsafe partial class WindowsShellSetup
         return a.Length == b.Length && a.LastWriteTimeUtc == b.LastWriteTimeUtc;
     }
 
-    private static List<string> OldShims(string folder) => [.. Directory.EnumerateFiles(folder, "*.old-*")];
+    private static List<string> OldShims(string folder) => [.. Directory.EnumerateFiles(folder, "*.old-*"), .. Directory.EnumerateFiles(folder, "*.new-*")];
 
     // MARK: PATH
 

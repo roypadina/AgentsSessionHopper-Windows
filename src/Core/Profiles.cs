@@ -226,7 +226,9 @@ public static class Claude
     internal static bool IsOurs(string file, HopperEnvironment env)
     {
         var program = WindowsShellSetup.ProgramOf(env.SelfPath);
-        string[] ours = [program, env.SelfPath, WindowsShellSetup.ShimPath(program), WindowsShellSetup.CommandPath(program)];
+        var standing = StandingProgram.At(env.Paths.Root);
+        string[] ours = [program, env.SelfPath, WindowsShellSetup.ShimPath(program), WindowsShellSetup.CommandPath(program),
+            standing, WindowsShellSetup.ShimPath(standing), WindowsShellSetup.CommandPath(standing)];
         return ours.Any(o => Os.Files.Same(file, o));
     }
 

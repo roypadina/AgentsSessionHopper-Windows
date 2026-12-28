@@ -13,15 +13,17 @@ namespace SessionHopper.App;
 public sealed class AppModel : Observable
 {
     private readonly IUiThread ui;
+    private readonly string? shipped;
     private readonly List<IDisposable> timers = [];
 
     internal IOutside Outside { get; }
     internal Engine Engine { get; }
     public HopperEnvironment Env { get; }
 
-    internal AppModel(HopperEnvironment env, IOutside outside, IUiThread ui, Engine? engine = null)
+    /// <param name="shipped">The command line as it came with this version; terminals use a copy of it (<see cref="Platform.StandingProgram"/>).</param>
+    internal AppModel(HopperEnvironment env, IOutside outside, IUiThread ui, Engine? engine = null, string? shipped = null)
     {
-        (Env, Outside, this.ui, Engine) = (env, outside, ui, engine ?? new Engine());
+        (Env, Outside, this.ui, Engine, this.shipped) = (env, outside, ui, engine ?? new Engine(), shipped);
         Snapshot = new HopperSnapshot(new HopperConfig(), new(StringComparer.Ordinal), [], [], outside.Now);
     }
 
@@ -143,12 +145,14 @@ public sealed class AppModel : Observable
     /// <summary>
     /// A long job of its own, beside the file work. <paramref name="end"/> gets its result (or nothing and the problem), sets what the screens
     /// show, and answers the problem to tell. <paramref name="changes"/>: it changes the user's files, and the program waits for it before it ends.
+    /// <paramref name="busy"/>: what an update must not cut off, in words that go on after "while".
     /// </summary>
-    internal Task<Outcome> Long<T>(Func<T> job, Func<T?, string?, string?> end, bool changes = false) where T : class
+    internal Task<Outcome> Long<T>(Func<T> job, Func<T?, string?, string?> end, bool changes = false, string? busy = null) where T : class
     {
         if (stopped) return Task.FromResult(new Outcome(end(null, Closing)));
         var done = new TaskCompletionSource<Outcome>();
         if (changes) Count(+1);
+        if (busy is not null) running.Add(busy);
         Outside.Work(() =>
         {
             T? result = null;
@@ -156,6 +160,7 @@ public sealed class AppModel : Observable
             if (changes) Count(-1);
             ui.Post(() =>
             {
+                if (busy is not null) running.Remove(busy);
                 var problem = end(result, failed);
                 Tell();
                 Refresh();
@@ -164,6 +169,11 @@ public sealed class AppModel : Observable
         });
         return done.Task;
     }
+
+    private readonly List<string> running = [];
+
+    /// <summary>Work that an update waits for, the oldest first ("your history is being shared"); null when there is none.</summary>
+    internal string? BusyWith => running.FirstOrDefault();
 
     /// <summary>Something outside that needs the windows' thread: a window, the clipboard, the shortcut.</summary>
     internal static Task<Outcome> Do(Action action) => Task.FromResult(new Outcome(Try(action)));
@@ -260,6 +270,7 @@ public sealed class AppModel : Observable
     {
         Outside.Happened += moment => ui.Post(() => Happened(moment));
         Queue(() => Try(() => { Platform.Os.Files.MakePrivateFolder(Env.Paths.Root); EventLog.Prune(Env.Paths, days: 90); }));
+        if (shipped is not null) Queue(() => PlaceProgram(shipped));
         firstLook = () =>
         {
             // Warm-up first: the stale refresh is gated so it cannot take a planned slot, and it waits while a tick runs.
@@ -276,6 +287,17 @@ public sealed class AppModel : Observable
         // The folder is there once the first look is done.
         Queue(() => ui.Post(Watch));
         Refresh();
+    }
+
+    private void PlaceProgram(string from)
+    {
+        var why = Try(() => Engine.PlaceProgram(from, Env));
+        ui.Post(() =>
+        {
+            ProgramProblem = why is null ? null : $"The program for your terminals could not be brought up to date ({why.TrimEnd('.')}). "
+                + "The one from before goes on working. Open AgentsSessionHopper again to try once more.";
+            Tell();
+        });
     }
 
     private void Every(double seconds, Action tick) => timers.Add(Outside.Every(TimeSpan.FromSeconds(seconds), () => ui.Post(() => { if (!stopped) tick(); })));
@@ -335,9 +357,10 @@ public sealed class AppModel : Observable
     /// <summary>Why the user's on-wake command could not be started the last time.</summary>
     private string? WakeProblem { get; set; }
     private string? WarmupProblem { get; set; }
+    private string? ProgramProblem { get; set; }
 
     /// <summary>Something that runs by itself does not work. Nobody pressed anything, so the panel says it.</summary>
-    internal string? BackgroundProblem => ReadProblem ?? WarmupProblem ?? WakeProblem;
+    internal string? BackgroundProblem => ReadProblem ?? ProgramProblem ?? WarmupProblem ?? WakeProblem;
 
     // MARK: The app's own settings
 
@@ -467,7 +490,7 @@ public sealed class AppModel : Observable
             foreach (var p in r?.Item1 ?? []) tried[p.Name] = now;
             // Nobody asked for the automatic one: the profile's card says what it knows.
             return onlyStale ? null : problem ?? (r!.Item2.Count > 0 ? string.Join("\n", r.Item2) : null);
-        });
+        }, busy: "usage is being read");
     }
 
     // MARK: Warm-up (opt-in)
@@ -492,7 +515,7 @@ public sealed class AppModel : Observable
             WarmupProblem = problem;
             SetAwake(r?.AwakeUntil);
             return problem;
-        });
+        }, busy: "a warm-up is running");
     }
 
     private bool awake;
@@ -515,7 +538,7 @@ public sealed class AppModel : Observable
     {
         if (Config.Profile(name) is not { } p || !cloudBusy.Add(name)) return Outcome.Done;
         Tell();
-        return Long(() => { Engine.ChangeCloudJob(p, time, Env); return ""; }, (_, problem) => { cloudBusy.Remove(name); return problem; });
+        return Long(() => { Engine.ChangeCloudJob(p, time, Env); return ""; }, (_, problem) => { cloudBusy.Remove(name); return problem; }, busy: "a scheduled job is being changed");
     }
 
     // MARK: Actions (same files as the command line)

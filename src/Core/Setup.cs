@@ -386,6 +386,27 @@ public static partial class Setup
     /// <summary>Puts everything back.</summary>
     public static List<string> RemoveShell(HopperEnvironment env) => WindowsShellSetup.Remove(Places(env));
 
+    /// <summary>
+    /// For the uninstaller: the wrapper of every terminal and the hooks in the profiles. Settings, history and stored keys stay. False: something
+    /// could not be put back, and <paramref name="problem"/> got why.
+    /// </summary>
+    public static bool RemoveTraces(HopperEnvironment env, Action<string> say, Action<string> problem)
+    {
+        var all = true;
+        void Try(string what, Func<IEnumerable<string>> remove)
+        {
+            try { foreach (var line in remove()) say(line); }
+            catch (Exception e) when (FileIO.IsFileError(e)) { problem($"{what}: {e.Message}"); all = false; }
+        }
+        if (Os.Processes is WindowsProcesses && ShellIsOurs(env)) Try("terminals", () => RemoveShell(env));
+        // Also in folders that were taken off the list: their hooks are still there.
+        List<Profile> listed = [];
+        Try("settings", () => { listed = HopperConfig.Load(env.Paths).Profiles; return []; });
+        foreach (var profile in listed.Concat(Profiles.Discover(env.Home).Where(p => !listed.Any(l => Os.Files.Same(l.Dir, p.Dir)))))
+            Try(profile.Name, () => HookInstaller.HasTraces(profile) ? HookInstaller.Uninstall(profile, env) : []);
+        return all;
+    }
+
     private static ShellPlaces Places(HopperEnvironment env) =>
         OperatingSystem.IsWindows() ? ShellPlaces.Real(env) : throw new HopperException("this is the setup for Windows");
 

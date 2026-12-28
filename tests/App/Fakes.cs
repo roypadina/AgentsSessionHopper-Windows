@@ -128,6 +128,7 @@ public sealed class FakeOutside : IOutside
     }
 
     public void OpenLink(string url) => Do($"link {url}");
+    public IReadOnlyList<MenuEntry> CardEntries { get; set; } = [];
     public void ShowFile(string path) => Do($"file {Path.GetFileName(path)}");
     public void OpenLogin(Profile profile, HopperEnvironment env) => Do($"login {profile.Name}");
     public void Copy(string text) => Do($"copy {text}");
@@ -219,6 +220,13 @@ public sealed class FakeEngine : Engine
         if (ShellFails is not null) throw new HopperException(ShellFails);
         Plan = Plan with { On = false };
         return ["Everything is back as it was."];
+    }
+
+    public string? PlaceFails { get; set; }
+    public override void PlaceProgram(string shipped, HopperEnvironment env)
+    {
+        Note($"place {shipped}");
+        if (PlaceFails is not null) throw new IOException(PlaceFails);
     }
 
     public override string PlaceShim(HopperEnvironment env) { Note("shim"); return "made"; }

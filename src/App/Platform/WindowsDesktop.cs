@@ -5,13 +5,15 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using Microsoft.Win32;
-using WindowsKit;
+using PadinaKit;
 
 namespace SessionHopper.App;
 
 internal sealed partial class WindowsDesktop(string executable)
 {
-    private readonly WindowsKit.SignInStart start = new("AgentsSessionHopper", executable, Program.Background);
+    private readonly PadinaKit.SignInStart start = Starter(executable);
+
+    internal static PadinaKit.SignInStart Starter(string executable) => new("AgentsSessionHopper", executable, StartOptions.Background);
 
     private static bool RegistryError(Exception e) => e is IOException or UnauthorizedAccessException or System.Security.SecurityException;
 

@@ -62,17 +62,24 @@ public sealed class TrayModel : Observable
             Failed?.Invoke(outcome);
             app.Outside.Show(AppWindow.Panel);
         });
+        var card = app.Outside.CardEntries;
         return
         [
+            .. card,
+            .. card.Count > 0 ? [MenuEntry.Separator] : Array.Empty<MenuEntry>(),
             new("Open", () => app.Outside.Show(AppWindow.Panel)),
             PanelMenus.MoveAll(app, Say),
             PanelMenus.PauseAll(app, Say),
             new("Show Hand-off Log", () => ShowLog?.Invoke()),
+            app.Outside.UpdateEntry,
             MenuEntry.Separator,
             new("Settings…", () => app.Outside.Show(AppWindow.Settings), Key: "Ctrl+,"),
+            new("Report a Bug…", () => Say(AppModel.Do(app.Outside.ReportBug))),
+            new("Request a Feature…", () => Say(AppModel.Do(app.Outside.RequestFeature))),
             new("Contribute", () => Say(app.OpenLink(AboutModel.ContributeLink))),
             new("About AgentsSessionHopper", () => app.Outside.Show(AppWindow.About)),
-            new("Support on Ko-fi ☕", () => Say(app.OpenLink(HopperInfo.KoFi))),
+            .. app.Outside.GuideEntries,
+            new("Support on Ko-fi ☕", () => Say(AppModel.Do(app.Outside.OpenSupport))),
             MenuEntry.Separator,
             new("Quit AgentsSessionHopper", app.Outside.Quit, Key: "Ctrl+Q"),
         ];

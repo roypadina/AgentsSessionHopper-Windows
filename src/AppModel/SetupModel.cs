@@ -24,8 +24,8 @@ public class SetupStep : Observable
     public string? Problem { get; internal set; }
 
     /// <summary>A long press: the wheel, then its lines or its problem.</summary>
-    /// <param name="changes">As in <see cref="AppModel.Long"/>.</param>
-    internal async Task<Outcome> Run(AppModel app, Func<List<string>> job, bool changes = false)
+    /// <param name="changes">As in <see cref="AppModel.Long"/>, and <paramref name="busy"/> too.</param>
+    internal async Task<Outcome> Run(AppModel app, Func<List<string>> job, bool changes = false, string? busy = null)
     {
         if (Busy) return default;
         Busy = true;
@@ -35,7 +35,7 @@ public class SetupStep : Observable
             (Busy, Result, Problem) = (false, lines ?? [], problem);
             Tell();
             return problem;
-        }, changes);
+        }, changes, busy);
     }
 
     internal async Task<Outcome> Say(Task<Outcome> action)
@@ -93,7 +93,7 @@ public sealed class ShellStep : SetupStep
 
     private async Task<Outcome> Change(Func<HopperEnvironment, List<string>> change)
     {
-        var outcome = await Run(app, () => change(app.Env), changes: true);
+        var outcome = await Run(app, () => change(app.Env), changes: true, busy: "your terminals are being set up");
         // A failed one can have changed something too, and what is true now is what counts. Its reason stays.
         await LookAgain();
         if (outcome.Problem is not null) Problem = outcome.Problem;
@@ -212,7 +212,7 @@ public sealed class SetupModel : Observable
     private Task<Outcome> Share(string name, bool dryRun)
     {
         if (First is not { } first || app.Config.Profile(name) is not { } p) return Outcome.Done;
-        return History.Run(app, () => [dryRun ? $"{p.DisplayName}, would do:" : $"{p.DisplayName}:", .. app.Engine.Share(p, first, dryRun)], changes: !dryRun);
+        return History.Run(app, () => [dryRun ? $"{p.DisplayName}, would do:" : $"{p.DisplayName}:", .. app.Engine.Share(p, first, dryRun)], changes: !dryRun, busy: dryRun ? null : "your history is being shared");
     }
 
     // MARK: Step 3 to 6
@@ -252,7 +252,7 @@ public sealed class SetupModel : Observable
             if (failed.Count > 0) throw new HopperException(string.Join("\n", log.Concat(failed.Distinct())));
             if (!install && state.Count == 0 && profiles.Count > 0) throw new HopperException("Claude Code did not say which profiles have it.");
             return !install ? [] : log.Count == 0 ? ["The skill is in every profile."] : log;
-        });
+        }, busy: install ? "the skill is being installed" : null);
     }
 
     public SetupStep Checks { get; }

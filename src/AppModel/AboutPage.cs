@@ -67,7 +67,7 @@ public sealed class AboutModel : Observable
     }
 
     internal static Press SupportPress(AppModel app, Func<Task<Outcome>, Task<Outcome>> say, bool filled) =>
-        new("Support on Ko-fi ☕", "Open Ko-fi in the browser", () => say(app.OpenLink(HopperInfo.KoFi)), filled: filled);
+        new("Support on Ko-fi ☕", "Open Ko-fi in the browser", () => say(AppModel.Do(app.Outside.OpenSupport)), filled: filled);
 
     public string WindowTitle => "About AgentsSessionHopper";
     public string Name => AppWords.App;

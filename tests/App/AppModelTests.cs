@@ -428,4 +428,68 @@ public sealed class AppModelTests
         Assert.Empty(outside.Did);
         again.Stop();
     }
+
+    /// <summary>A start at sign-in opens nothing and must not use the welcome window up: it comes when the user opens the app.</summary>
+    [Fact]
+    public void TestASilentFirstStartKeepsTheWelcome()
+    {
+        using var w = Samples.Empty();
+        bool? before = null;
+        w.App.Start(silent: true, ranBefore => before = ranBefore);
+        Assert.Empty(w.Outside.Did);
+        Assert.False(before);
+        Assert.False(AppSettings.Load(w.Env.Paths).DidShowWelcome);
+        w.App.StartedAgain();
+        w.App.StartedAgain();
+        Assert.Equal(["show Welcome", "show Settings"], w.Outside.Did);
+    }
+
+    /// <summary>Whether the welcome window was there is only known after the first look.</summary>
+    [Fact]
+    public async Task TestOpenedAgainBeforeTheStateIsKnown()
+    {
+        using var w = Samples.Empty();
+        await w.Model.ChangeSettings(s => s with { DidShowWelcome = true });
+        var outside = new FakeOutside { Now = w.Outside.Now, HoldWork = true };
+        var app = new HopperApp(w.Env, outside, new FakeUi(), w.Engine);
+        app.Start(silent: true);
+        app.StartedAgain();
+        Assert.Empty(outside.Did);
+        outside.Release();
+        Assert.Equal(["show Settings"], outside.Did);
+        app.Stop();
+    }
+
+    [Fact]
+    public void TestTheProgramForTerminalsIsPlacedFirst()
+    {
+        using var w = Samples.Empty();
+        w.Engine.PlaceFails = "The file is in use.";
+        var app = new HopperApp(w.Env, new FakeOutside { Now = w.Outside.Now }, new FakeUi(), w.Engine, "new.exe");
+        app.Start();
+        Assert.Equal("place new.exe", w.Engine.Calls[0]);
+        Assert.StartsWith("The program for your terminals could not be brought up to date (The file is in use).", app.Panel.Banner);
+        app.Stop();
+    }
+
+    /// <summary>What an update waits for, in words, and only as long as it runs.</summary>
+    [Fact]
+    public async Task TestWhatAnUpdateWaitsFor()
+    {
+        using var w = Samples.World();
+        Assert.Null(w.Model.BusyWith);
+        w.Outside.HoldWork = true;
+        var share = w.App.Setup.ShareRows[0].Share.Run();
+        Assert.Equal("your history is being shared", w.Model.BusyWith);
+        var job = w.Model.CloudJob("work", null);
+        Assert.Equal("your history is being shared", w.Model.BusyWith);
+        w.Outside.Release();
+        await Task.WhenAll(share, job);
+        Assert.Null(w.Model.BusyWith);
+        w.Outside.HoldWork = true;
+        var look = w.App.Setup.ShareRows[0].Preview.Run();
+        Assert.Null(w.Model.BusyWith);  // changes nothing
+        w.Outside.Release();
+        await look;
+    }
 }

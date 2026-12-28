@@ -66,23 +66,7 @@ internal sealed partial class CommandLine
         return 0;
     }
 
-    /// <summary>The wrapper of every terminal and the hooks in the profiles. Settings, history and stored keys stay. 1: something could not be put back.</summary>
-    private int RemoveTraces()
-    {
-        var code = 0;
-        void Try(string what, Func<IEnumerable<string>> remove)
-        {
-            try { foreach (var line in remove()) Out(line); }
-            catch (Exception e) when (FileIO.IsFileError(e)) { Say($"{what}: {e.Message}"); code = 1; }
-        }
-        if (Os.Processes is WindowsProcesses && Setup.ShellIsOurs(env)) Try("terminals", () => Setup.RemoveShell(env));
-        // Also in folders that were taken off the list: their hooks are still there.
-        List<Profile> listed = [];
-        Try("settings", () => { listed = HopperConfig.Load(env.Paths).Profiles; return []; });
-        foreach (var profile in listed.Concat(Profiles.Discover(env.Home).Where(p => !listed.Any(l => Os.Files.Same(l.Dir, p.Dir)))))
-            Try(profile.Name, () => HookInstaller.HasTraces(profile) ? HookInstaller.Uninstall(profile, env) : []);
-        return code;
-    }
+    private int RemoveTraces() => Setup.RemoveTraces(env, Out, Say) ? 0 : 1;
 
     private int PluginCommand(List<string> a)
     {

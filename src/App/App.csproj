@@ -11,6 +11,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- WPF cannot be trimmed or compiled natively. -->
     <IsAotCompatible>false</IsAotCompatible>
+    <!-- The shared kit keeps its choices that way. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
   <ItemGroup>
     <!-- WPF leaves it out. -->
@@ -18,9 +20,11 @@
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../AppModel/AppModel.csproj" />
     <ProjectReference Include="../../external/PadinaDesignSystem/windows/PadinaDesign/PadinaDesign.csproj" />
-    <Compile Include="../../kit/**/*.cs" LinkBase="Kit" />
+    <ProjectReference Include="../../external/PadinaDesignSystem/windows/PadinaKit/PadinaKit.csproj" />
     <EmbeddedResource Include="Resources/AppIcon.png" LogicalName="AppIcon.png" />
     <InternalsVisibleTo Include="Pictures" />
     <InternalsVisibleTo Include="SessionHopper.Windows.Tests" />
   </ItemGroup>
+  <!-- Update feed, its key and the relay for reports: given by a release build, empty in a build from source. -->
+  <Import Project="../../external/PadinaDesignSystem/windows/PadinaKit.targets" />
 </Project>

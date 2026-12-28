@@ -1,6 +1,6 @@
 namespace SessionHopper.App.Tests;
 
-/// <summary>The menu of the tray icon. Swift's items for updates, feedback, the guide and the support card are not in this app.</summary>
+/// <summary>The menu of the tray icon, in the order of the Mac's.</summary>
 public sealed class StatusMenuTests
 {
     [Fact]
@@ -8,16 +8,26 @@ public sealed class StatusMenuTests
     {
         using var w = Samples.World();
         var menu = w.App.Tray.Menu();
-        Assert.Equal(["Open", "Move All Sessions To", "Pause or Resume", "Show Hand-off Log", "-", "Settings…", "Contribute", "About AgentsSessionHopper",
-            "Support on Ko-fi ☕", "-", "Quit AgentsSessionHopper"], menu.Select(m => m.Title));
+        Assert.Equal(["Open", "Move All Sessions To", "Pause or Resume", "Show Hand-off Log", "Check for Updates…", "-", "Settings…", "Report a Bug…",
+            "Request a Feature…", "Contribute", "About AgentsSessionHopper", "AgentsSessionHopper Guide", "Support on Ko-fi ☕", "-", "Quit AgentsSessionHopper"], menu.Select(m => m.Title));
         Assert.Equal("Ctrl+Q", menu[^1].Key);
-        Assert.All(menu.Where(m => !m.IsSeparator), m => Assert.True(m.Run is not null || m.Items is not null));
+        Assert.All(menu.Where(m => !m.IsSeparator), m => Assert.True(m.Run is not null || m.Items is not null || m.Title is "Check for Updates…" or "AgentsSessionHopper Guide"));  // the kit brings those two
+    }
+
+    /// <summary>A card can be answered from the menu while it shows, above everything else.</summary>
+    [Fact]
+    public void TestACardIsInTheMenu()
+    {
+        using var w = Samples.World();
+        w.Outside.CardEntries = [new("Feedback for AgentsSessionHopper", Enabled: false), new("Not Now", () => w.Outside.Did.Add("not now"))];
+        Assert.Equal(["Feedback for AgentsSessionHopper", "Not Now", "-", "Open"], w.App.Tray.Menu().Take(4).Select(m => m.Title));
     }
 
     [Fact]
     public void TestSettingsItemsOpenWindow()
     {
         using var w = Samples.World();
+        w.Model.ChangeSettings(s => s with { DidShowWelcome = true });
         Item(w.App.Tray.Menu(), "Show Hand-off Log").Run!();
         Assert.Equal("Log", w.App.Settings.Page.Title);
         Item(w.App.Tray.Menu(), "Settings…").Run!();

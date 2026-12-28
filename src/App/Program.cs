@@ -1,15 +1,17 @@
 using System.Windows;
 using System.Windows.Threading;
-using WindowsKit;
+using PadinaKit;
+using SessionHopper.Platform;
 
 namespace SessionHopper.App;
 
 internal static class Program
 {
-    private const string Quit = "--quit";
-    internal const string Background = "--background";
     private const string Name = "AgentsSessionHopper";
     private static int reported;
+
+    /// <summary>The setup watches this start until then and takes an error code as "go back". A message would wait for a click meanwhile.</summary>
+    private static long quietUntil;
 
     [STAThread]
     private static int Main(string[] args)
@@ -28,25 +30,23 @@ internal static class Program
 
     private static int Run(string[] args)
     {
+        var options = StartOptions.Read(args);
+        if (options.Outcome is not null) quietUntil = Environment.TickCount64 + 35_000;
         if (RealFolders.Refused() is { } why) return Refuse(why);
 
         var dispatcher = Dispatcher.CurrentDispatcher;
         Desktop? desktop = null;
-        var request = args is [Quit] ? Quit : args is [Background] ? Background : "";
-        using var instance = SingleInstance.Claim(Name, request, text =>
-        {
-            if (text is "" or Quit)
-                dispatcher.BeginInvoke(() =>
-                {
-                    if (text == Quit) desktop?.Quit();
-                    else desktop?.StartedAgain();
-                });
-        });
-        if (instance is null || request == Quit) return 0;
+        using var instance = SingleInstance.Claim(Name, options.Line, text => dispatcher.BeginInvoke(() => desktop?.Told(StartOptions.Read(text.Split(' ')))));
+        // Told the running copy. For a clean-up there must not be one: it would set things up again.
+        if (instance is null) return options.Order == StartOptions.Cleanup ? 1 : 0;
+        if (options.Order == StartOptions.Quit) return 0;
 
         var executable = Environment.ProcessPath!;
-        var cli = Path.Combine(Path.GetDirectoryName(executable)!, "sessionhopper.exe");
-        if (!File.Exists(cli)) return Refuse("AgentsSessionHopper needs sessionhopper.exe beside its own executable.");
+        var shipped = Path.Combine(Path.GetDirectoryName(executable)!, "sessionhopper.exe");
+        var env = HopperEnvironment.Current(shipped);
+        env.SelfPath = StandingProgram.At(env.Paths.Root);
+        if (options.Order == StartOptions.Cleanup) return Cleanup.Run(env, executable, WindowsDesktop.Starter(executable));
+        if (!File.Exists(shipped)) return Refuse("AgentsSessionHopper needs sessionhopper.exe beside its own executable.");
 
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         application.DispatcherUnhandledException += (_, e) =>
@@ -58,8 +58,7 @@ internal static class Program
         };
 
         Look.Start(application);
-        var env = HopperEnvironment.Current(cli) with { SelfPath = cli };
-        using (desktop = new Desktop(application, env, executable, request == Background, instance.StopTaking))
+        using (desktop = new Desktop(application, env, executable, shipped, options, instance.StopTaking))
         {
             application.SessionEnding += (_, e) => e.Cancel = !desktop.SessionEnding();
             desktop.Start();
@@ -69,7 +68,7 @@ internal static class Program
 
     private static int Refuse(string sentence)
     {
-        MessageBox.Show(sentence, Name, MessageBoxButton.OK, MessageBoxImage.Error);
+        Say(sentence);
         return 1;
     }
 
@@ -78,6 +77,11 @@ internal static class Program
         if (Interlocked.Exchange(ref reported, 1) != 0) return;
         var site = error.TargetSite;
         var place = site is null ? "" : $" in {site.DeclaringType?.Name}.{site.Name}";
-        MessageBox.Show(error.GetType().Name + place, Name, MessageBoxButton.OK, MessageBoxImage.Error);
+        Say(error.GetType().Name + place);
+    }
+
+    private static void Say(string text)
+    {
+        if (Environment.TickCount64 >= quietUntil) MessageBox.Show(text, Name, MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 
 namespace SessionHopper;
@@ -106,7 +107,9 @@ public sealed record SuggestionGroup
 
 public static class HopperInfo
 {
-    public const string Version = "1.34.0";
+    /// <summary>The program file says it (<c>Directory.Build.props</c>), nothing else does.</summary>
+    public static string Version { get; } =
+        (typeof(HopperInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
     public const string Repo = "https://github.com/roypadina/AgentsSessionHopper-Windows";
     public const string KoFi = "https://ko-fi.com/roypadina";
     public const string Disclaimer = "AgentsSessionHopper is an independent open-source tool. It is not made by, affiliated with, or endorsed by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.";
