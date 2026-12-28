@@ -1,4 +1,4 @@
-# Known bugs of the Mac engine that must not be in this one, because a move could lose work (windows/PORTING.md). They are run, and the part
+# Known bugs of the Mac engine that must not be in this one, because a move could lose work (PORTING.md). They are run, and the part
 # that fails on the Mac has to pass here. One per line: Class/test  # reason
 # A reason that starts with "either:" lets the test fail as on the Mac too.
 SwitchRelaunchFailureTests/test_F03_allOtherProfilesLoggedOutLeavesTheSessionWhereItIs  # F-03. The sign-in of the target is asked for before the session is ended

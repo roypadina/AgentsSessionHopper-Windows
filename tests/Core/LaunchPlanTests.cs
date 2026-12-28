@@ -37,7 +37,7 @@ public sealed class LaunchPlanTests : IDisposable
         Assert.Equal([], LaunchPlan.RelaunchArgs(["fix the tests"]));
         Assert.Equal(["--model", "opus"], LaunchPlan.RelaunchArgs(["--model", "opus"]));
         Assert.Equal(["--model", "opus"], LaunchPlan.RelaunchArgs(["--model", "opus", "fix"]));
-        // Swift keeps the word: there a flag without a value looks like one with it (windows/PORTING.md).
+        // Swift keeps the word: there a flag without a value looks like one with it (PORTING.md).
         Assert.Equal(["--verbose"], LaunchPlan.RelaunchArgs(["--verbose", "word"]));
     }
 

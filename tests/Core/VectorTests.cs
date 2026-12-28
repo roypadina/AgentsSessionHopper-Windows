@@ -234,7 +234,7 @@ public sealed class VectorTests
         {
             case "decode":
                 HopperConfig loaded;
-                // Swift goes on with an empty config here; ours is an error (windows/PORTING.md).
+                // Swift goes on with an empty config here; ours is an error (PORTING.md).
                 try { loaded = HopperConfig.Decode(FileIO.Str(entry, "file") is { } text ? Encoding.UTF8.GetBytes(text) : null); }
                 catch (Exception e) when (HopperConfig.IsUndecodable(e)) { loaded = new(); }
                 var encoded = Encode(loaded);

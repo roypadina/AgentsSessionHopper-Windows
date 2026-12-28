@@ -12,6 +12,6 @@
     <ProjectReference Include="../../src/Core/Core.csproj" />
     <!-- Not linked: CliTextTests start the program, so it has to be built with them. -->
     <ProjectReference Include="../../src/Cli/Cli.csproj" ReferenceOutputAssembly="false" />
-    <Content Include="../../../vectors/**/*.json" LinkBase="vectors" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../external/AgentsSessionHopper/vectors/**/*.json" LinkBase="vectors" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@
     <Using Include="System.IO" />
     <ProjectReference Include="../Core/Core.csproj" />
     <ProjectReference Include="../AppModel/AppModel.csproj" />
-    <ProjectReference Include="../../../external/PadinaDesignSystem/windows/PadinaDesign/PadinaDesign.csproj" />
+    <ProjectReference Include="../../external/PadinaDesignSystem/windows/PadinaDesign/PadinaDesign.csproj" />
     <Compile Include="../../kit/**/*.cs" LinkBase="Kit" />
     <EmbeddedResource Include="Resources/AppIcon.png" LogicalName="AppIcon.png" />
     <InternalsVisibleTo Include="Pictures" />

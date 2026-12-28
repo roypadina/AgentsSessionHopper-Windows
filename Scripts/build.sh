@@ -2,7 +2,7 @@
 set -euo pipefail
 
 script_dir="$(dirname "${BASH_SOURCE[0]}")"
-windows_dir="$(cd "$script_dir/.." && pwd)"
+repo_dir="$(cd "$script_dir/.." && pwd)"
 configuration=Release
 out=
 for arg in "$@"; do
@@ -17,7 +17,7 @@ for arg in "$@"; do
 done
 
 if [[ -z "$out" ]]; then
-    out="$windows_dir/../dist/windows"
+    out="$repo_dir/artifacts/package"
     [[ "$configuration" != Debug ]] || out="$out-test"
 fi
 mkdir -p -- "$out"
@@ -26,7 +26,7 @@ stage="$(mktemp -d "$out/package.XXXXXX")"
 app="$stage/AgentsSessionHopper"
 zip_name=AgentsSessionHopper-win-x64.zip
 
-cd "$windows_dir"
+cd "$repo_dir"
 publish=(-c "$configuration" -v q -m:1 --disable-build-servers
          -p:DebugType=None -p:DebugSymbols=false -p:CopyOutputSymbolsToPublishDirectory=false)
 

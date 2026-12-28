@@ -584,7 +584,7 @@ public sealed class SettingsTests
         await a.Welcome.Run();
         await a.Support.Run();
         await w.App.About.ReportIssue.Run();
-        Assert.Equal(["show About", "show Welcome", "link https://ko-fi.com/roypadina", "link https://github.com/roypadina/AgentsSessionHopper/issues"], w.Outside.Did);
+        Assert.Equal(["show About", "show Welcome", "link https://ko-fi.com/roypadina", "link https://github.com/roypadina/AgentsSessionHopper-Windows/issues"], w.Outside.Did);
         Assert.Equal($"Version {HopperInfo.Version}", a.Version);
         w.Outside.Refuses = "no browser";
         await w.App.About.GitHub.Run();

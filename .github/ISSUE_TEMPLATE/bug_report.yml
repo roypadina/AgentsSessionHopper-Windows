@@ -1,0 +1,43 @@
+name: Bug report
+description: Something isn't working in AgentsSessionHopper for Windows
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: This issue is public. Leave out account details, secrets, private conversation text and personal paths.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run sessionhopper -P work
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `sessionhopper doctor`
+      description: Remove private paths, email addresses and account details before pasting.
+      render: text
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 x64
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AgentsSessionHopper for Windows and Claude Code versions
+      placeholder: AgentsSessionHopper 1.34.0 (built from source), Claude Code 2.1.300
+    validations:
+      required: true

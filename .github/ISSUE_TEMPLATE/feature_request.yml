@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an idea for AgentsSessionHopper for Windows
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Where does the Windows app get in the way or fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like AgentsSessionHopper to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds or alternatives you've tried
+  - type: input
+    id: kofi
+    attributes:
+      label: Ko-fi supporter? (optional)
+      description: You can give your Ko-fi name to put your request at the front of the queue. Timing and scope still depend on the change. This field is public.
+      placeholder: Ko-fi name
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Would you build it?
+      options:
+        - label: I'd be up for sending a pull request for this.

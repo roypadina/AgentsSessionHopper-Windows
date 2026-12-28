@@ -1,15 +1,16 @@
 #!/bin/bash
-# The Mac's integration tests, driving the C# engine: windows/Scripts/parity.sh [--filter <regex>] [--slow] [--no-build] [--program <path>]
+# The Mac's integration tests, driving the C# engine: Scripts/parity.sh [--filter <regex>] [--slow] [--no-build] [--program <path>]
 # Runs on a Mac. The tests start a fake `claude` in temp folders; no real Claude Code, no sign-in, no network.
 #   --filter    only tests whose Class/name matches, e.g. 'ShimTests|test_F0'
 #   --slow      also the slow tier (ASH_QA_SLOW)
 #   --no-build  use what the last run built
 #   --program   drive this program instead (the Swift one shows what the tests say about it)
 # Exit 1 when a test fails that no list in parity-lists/ excuses. Every run has a folder of its own in
-# windows/artifacts/parity, with the result of every test in results.txt. This script removes nothing.
+# artifacts/parity (or ASH_PARITY_OUT), with the result of every test in results.txt. This script removes nothing.
 set -uo pipefail
 win=$(cd "$(dirname "$0")/.." && pwd)
-cd "$win/.." || exit 2
+cd "$win" || exit 2
+mac=$win/external/AgentsSessionHopper
 [ "$(uname)" = Darwin ] || { echo "parity.sh runs on a Mac" >&2; exit 2; }
 
 filter=. ; slow= ; build=1; program=
@@ -26,9 +27,12 @@ done
 # A session's own variables must never reach the tests (they would point at the real state folder).
 for v in $(env | sed -nE 's/^((CLAUDE_|SESSIONHOPPER_)[A-Za-z0-9_]*|CLAUDECODE)=.*/\1/p'); do unset "$v"; done
 
-out=$win/artifacts/parity
+out=${ASH_PARITY_OUT:-$win/artifacts/parity}
+mkdir -p "$out" || exit 2
+out=$(cd "$out" && pwd) || exit 2
+swift_path=(--package-path "$mac" --scratch-path "$out/swift")
 run=$out/run-$(date +%Y%m%d-%H%M%S)-$$
-mkdir -p "$run"
+mkdir -p "$run" || exit 2
 if [ -z "$program" ]; then
     program=$out/bin/sessionhopper
     if [ -n "$build" ]; then
@@ -40,9 +44,10 @@ if [ -z "$program" ]; then
             -v q --disable-build-servers > "$run/publish.log" 2>&1 || { grep -E 'error|warning' "$run/publish.log" | sort -u | head -30; echo "the C# program does not build: $run/publish.log"; exit 1; }
     fi
 fi
+case "$program" in /*) ;; *) program="$PWD/$program" ;; esac
 [ -x "$program" ] || { echo "no program at $program" >&2; exit 2; }
 if [ -n "$build" ]; then
-    swift build --build-tests -j 4 > "$run/swift-build.log" 2>&1 || { grep error: "$run/swift-build.log" | head; exit 1; }
+    swift build "${swift_path[@]}" --build-tests -j 4 > "$run/swift-build.log" 2>&1 || { grep error: "$run/swift-build.log" | head; exit 1; }
 fi
 
 # "Class/test  # reason" -> "list|Class/test|reason"
@@ -51,7 +56,7 @@ for l in unix-only left-out fixed-on-windows; do
     sed -nE "s/^([A-Za-z0-9]+\/[A-Za-z0-9_]+)[[:space:]]*#[[:space:]]*(.+)$/$l|\1|\2/p" "$win/Scripts/parity-lists/$l.txt"
 done > "$excused"
 all=$run/all.txt
-swift test list --skip-build 2>/dev/null | sed -n 's/^SessionHopperIntegrationTests\.//p' | grep -v '^QASelfTests/' > "$all"
+swift test "${swift_path[@]}" list --skip-build 2>/dev/null | sed -n 's/^SessionHopperIntegrationTests\.//p' | grep -v '^QASelfTests/' > "$all"
 bad=$(cut -d'|' -f2 "$excused" | sort | comm -23 - <(sort "$all"))
 [ -z "$bad" ] || { echo "parity-lists name tests that do not exist: $bad"; exit 1; }
 [ -s "$all" ] || { echo "the Swift tests are not built"; exit 1; }
@@ -65,7 +70,7 @@ grep -E "$filter" "$all" | grep -vxE "${skip:-nothing}" > "$picked"
 marks=$run/marks.txt; xml=$run/tests.xml; log=$run/tests.log
 : > "$marks"
 start=$(date +%s)
-ASH_TEST_BIN=$program ASH_QA_RESULTS=$marks ASH_QA_SLOW=${slow:-0} swift test --skip-build --parallel --num-workers "${ASH_QA_WORKERS:-4}" --xunit-output "$xml" \
+ASH_TEST_BIN=$program ASH_QA_RESULTS=$marks ASH_QA_SLOW=${slow:-0} swift test "${swift_path[@]}" --skip-build --parallel --num-workers "${ASH_QA_WORKERS:-4}" --xunit-output "$xml" \
     --filter "^SessionHopperIntegrationTests\.($(paste -sd'|' "$picked"))\$" > "$log" 2>&1
 
 # A test that crashes cleans nothing up: its fake claude runs on. Ours are the folders whose claude was started by this very program; other

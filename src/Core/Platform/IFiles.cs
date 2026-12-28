@@ -1,7 +1,7 @@
 namespace SessionHopper.Platform;
 
 /// <summary>
-/// Files that several of our processes use at the same time. The rules per file are in <c>windows/FILES.md</c>.
+/// Files that several of our processes use at the same time. The rules per file are in <c>FILES.md</c>.
 /// A file somebody else has open is busy, not missing: every call tries again for a moment and then throws <see cref="IOException"/>.
 /// </summary>
 internal interface IFiles

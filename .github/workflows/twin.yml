@@ -1,0 +1,23 @@
+name: Twin
+
+# What moved on in the Mac app since the pinned commit (external/AgentsSessionHopper). See AGENTS.md. Not a required check.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  twin:
+    uses: roypadina/PadinaDesignSystem/.github/workflows/twin.yml@42e58a73b44f1791b9aae84348c0cc6c2159c898
+    with:
+      repo: roypadina/AgentsSessionHopper
+      seen: external/AgentsSessionHopper
+      shared: shared.txt
+      code: |
+        Sources

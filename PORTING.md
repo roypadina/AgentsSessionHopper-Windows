@@ -1,6 +1,6 @@
 # The C# engine: rules
 
-The Windows app has its own engine in C# (`windows/src/Core`, `windows/src/Cli`), next to the Swift engine of the Mac app. Both behave the
+The Windows app has its own engine in C# (`src/Core`, `src/Cli`). The Swift engine of the Mac app is in `external/AgentsSessionHopper`. Both behave the
 same: same rules, same stored files, same verbs, exit codes and `--json` output, same words. **The Swift engine is the reference**: where docs
 and Swift differ, Swift wins, known bugs included (tests mark them with `knownBug`). Exceptions, where a move could lose work:
 
@@ -47,8 +47,8 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
 - The .NET library only. No packages in `src`.
 - The engine is synchronous, with threads where Swift has threads. No `async` in Core. Never `ConfigureAwait`.
 - `pooled { }` has no C# twin: just run the body.
-- Left out of the first version: `McpShare`, `LiveUpdate`. Their verbs answer "not available on Windows yet" with exit code 1; a config that has
-  `mcpStore` keeps it.
+- Left out of the first version: `McpShare`, `LiveUpdate`. The `mcp` verb answers "not available on Windows yet" with exit code 1, and a config that has
+  `mcpStore` keeps it. The Windows CLI has no live-update verbs.
 
 ## Values
 
@@ -87,8 +87,8 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
 
 ## Tests
 
-- xunit v3, `windows/tests/Core`, one file per Swift test file, same test names. A ported test keeps every assertion. A Swift test that cannot
+- xunit v3, `tests/Core`, one file per Swift test file, same test names. A ported test keeps every assertion. A Swift test that cannot
   apply is named at the top of the file with the reason. Never weaken a test to make it pass: say so.
 - One class: `tests/Core/bin/Debug/net10.0/SessionHopper.Core.Tests --filter-class '*PolicyTests'`.
 - Test folders are temp folders, removed afterwards. Never the real home, `~/.claude` or the app's data. No network.
-- `windows/tests/Windows` runs on Windows only: the system layer, and whole sessions in a pseudo console.
+- `tests/Windows` runs on Windows only: the system layer, and whole sessions in a pseudo console.
