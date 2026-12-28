@@ -90,8 +90,14 @@ public sealed class EventsTests : IDisposable
             Environment.SetEnvironmentVariable("GHOSTEX_GLOBAL_SESSION_REF", "S1:P1:G1");
             new HopperConfig { OnWake = command }.Save(paths);
             EventLog.Wake(paths);
-            Assert.True(SpinWait.SpinUntil(() => File.Exists(output), Patience.Span(5)));
-            var environment = File.ReadAllText(output);
+            var environment = "";
+            // On Windows the file can be there and still be in use by the command that writes it.
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                try { environment = File.ReadAllText(output); }
+                catch (IOException) { return false; }
+                return true;
+            }, Patience.Span(5)));
             Assert.Contains("SESSIONHOPPER_EVENT=wake", environment, StringComparison.Ordinal);
             if (!OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("HOME") is not null)
                 Assert.Contains("HOME=", environment, StringComparison.Ordinal);
