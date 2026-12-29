@@ -98,7 +98,22 @@ internal static class FileIO
         catch (Exception e) when (e is JsonException or InvalidOperationException or DecoderFallbackException) { return default; }
     }
 
-    internal static void Encode<T>(T value, string path) => Write(JsonSerializer.SerializeToUtf8Bytes(value, CoreJson.Pretty.TypeInfo<T>()), path);
+    internal static byte[] Encoded<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, CoreJson.Pretty.TypeInfo<T>());
+    internal static void Encode<T>(T value, string path) => Write(Encoded(value), path);
+
+    internal static byte[] ReadBounded(Stream stream, int limit)
+    {
+        if (stream.Length > limit) throw new IOException("file too large");
+        using var data = new MemoryStream();
+        Span<byte> buffer = stackalloc byte[8192];
+        while (data.Length <= limit)
+        {
+            var n = stream.Read(buffer[..Math.Min(buffer.Length, limit + 1 - (int)data.Length)]);
+            if (n == 0) return data.ToArray();
+            data.Write(buffer[..n]);
+        }
+        throw new IOException("file too large");
+    }
 
     /// <summary>One line at the end of a log that several processes write.</summary>
     internal static void AppendLine(string line, string path)

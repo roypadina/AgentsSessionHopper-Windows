@@ -31,7 +31,7 @@ internal static class GuidePages
         var art = id switch
         {
             "menu-bar" => Tray(),
-            "profiles" => Profiles(),
+            "profiles" or "profile-file" => Profiles(),
             "start" => Terminal(),
             "confirm" => Panel(GuideSamples.Make(workOnly: true, ask: true)),
             "alert-styles" => AlertStyles(),

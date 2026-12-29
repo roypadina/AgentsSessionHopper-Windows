@@ -356,6 +356,15 @@ public static class LoginStore
         else if (!SignedOut(profile, paths)) FileIO.Touch(Url(profile, paths));
     }
 
+    internal static string? MarkForImport(string profile, StatePaths paths)
+    {
+        var mark = Url(profile, paths);
+        if (Os.Files.Kind(mark) == FileKind.File) return null;
+        Directory.CreateDirectory(paths.ProfilesDir);
+        if (!Os.Files.WriteExclusive(mark, [])) throw new IOException("The sign-in mark already exists.");
+        return mark;
+    }
+
     public static HashSet<string> All(HopperConfig config, StatePaths paths) =>
         config.Profiles.Where(profile => !profile.IsGateway && SignedOut(profile.Name, paths))
             .Select(profile => profile.Name).ToHashSet(StringComparer.Ordinal);

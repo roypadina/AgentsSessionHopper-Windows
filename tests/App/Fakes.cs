@@ -169,6 +169,11 @@ public sealed class FakeEngine : Engine
 
     public override bool ClaudeFound(HopperEnvironment env) => Found;
     public override bool? IsLoggedIn(Profile profile, HopperEnvironment env) => Logins.GetValueOrDefault(profile.Name);
+    public override bool? ImportedLogin(Profile profile, HopperEnvironment env)
+    {
+        Note($"check imported login {profile.Name}");
+        return Logins.GetValueOrDefault(profile.Name);
+    }
 
     public override (List<string> Lines, bool Ok) RefreshUsage(Profile profile, HopperEnvironment env)
     {

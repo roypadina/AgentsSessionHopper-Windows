@@ -16,7 +16,7 @@ internal sealed unsafe partial class WindowsFiles
     private const uint OwnerInformation = 1, DaclInformation = 4;
     private const uint LockFailAtOnce = 1, LockExclusive = 2;
 
-    private const int FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, SharingViolation = 32, LockViolation = 33, DiskFull = 112,
+    private const int FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, SharingViolation = 32, LockViolation = 33, FileExists = 80, DiskFull = 112,
         InvalidName = 123, AlreadyExists = 183, DeleteIsPending = 303, IoPending = 997, Mapped = 1224;
 
     private static bool Busy(int error) => error is SharingViolation or LockViolation or DeleteIsPending or Mapped;
@@ -44,8 +44,8 @@ internal sealed unsafe partial class WindowsFiles
     [StructLayout(LayoutKind.Sequential)]
     private struct TagInformation { internal FileAttributes Attributes; internal uint Tag; }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private record struct FileIdentity(ulong Volume, ulong Low, ulong High);
+    [LibraryImport("kernel32")]
+    private static partial uint GetFileType(SafeFileHandle file);
 
     private static FileInformation Info(SafeFileHandle handle)
     {

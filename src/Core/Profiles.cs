@@ -47,14 +47,38 @@ public static class Profiles
     /// <summary>Removes a profile from the list, leaving its folder and stored credentials in place.</summary>
     public static string? Remove(string name, StatePaths paths)
     {
-        using var held = Os.Files.Lock(paths.RemovedProfiles + ".lock");
+        using var held = Gateway.LockRemovals(paths);
         var config = HopperConfig.Load(paths);
         var profile = config.Profile(name) ?? throw new HopperException($"no profile named '{name}'");
         config.Profiles.RemoveAll(p => p.Name == name);
         var note = config.Save(paths);
-        if (Gateway.RecordRemoval(profile, paths)) return note;
-        const string unrecorded = "The removal could not be noted for sessions that are still open: end them, or a run started inside one can still use this profile's sign-in.";
-        return note is null ? unrecorded : note + "\n" + unrecorded;
+        if (Gateway.RecordRemovals([profile], paths)) return note;
+        return note is null ? Gateway.UnrecordedRemoval : note + "\n" + Gateway.UnrecordedRemoval;
+    }
+
+    internal static bool HasRunningSession(IReadOnlySet<string> profiles, StatePaths paths)
+    {
+        if (profiles.Count == 0) return false;
+        try
+        {
+            if (Os.Files.Kind(paths.SessionsDir) == FileKind.Missing) return false;
+            var names = profiles.Select(ProfileFile.Fold).ToHashSet(StringComparer.Ordinal);
+            foreach (var file in Directory.EnumerateFileSystemEntries(paths.SessionsDir))
+            {
+                // The Windows launch settings beside the record are Claude's, not a registry entry.
+                if (!string.Equals(Path.GetExtension(file), ".json", Os.Files.PathComparison) ||
+                    file.EndsWith(".settings.json", Os.Files.PathComparison)) continue;
+                if (Os.Files.Kind(file) != FileKind.File || FileIO.Decode<SessionRecord>(file) is not { } record)
+                {
+                    if (Os.Files.Kind(file) != FileKind.Missing) return true;
+                    continue;
+                }
+                if (names.Contains(ProfileFile.Fold(record.Profile)) &&
+                    (FileIO.IsAlive(record.Pid, record.PidStart) || FileIO.IsAlive(record.Child))) return true;
+            }
+            return false;
+        }
+        catch (Exception e) when (FileIO.IsFileError(e)) { return true; }
     }
 
     /// <summary>
@@ -104,7 +128,10 @@ public static class Profiles
 
     /// <summary>Where Claude Code saves the conversations of <paramref name="profile"/>.</summary>
     internal static string Projects(Profile profile, string home) =>
-        Os.Files.Resolve(Path.Combine(profile.ExportConfigDir ? profile.Dir : Path.Combine(home, ".claude"), "projects"));
+        Os.Files.Resolve(Path.Combine(EffectiveDirectory(profile, home), "projects"));
+
+    internal static string EffectiveDirectory(Profile profile, string home) =>
+        profile.ExportConfigDir ? profile.Dir : Path.Combine(home, ".claude");
 
     /// <summary>
     /// Items shared with the base profile when "share my setup" is on. <c>settings.json</c> is copied instead:
@@ -270,6 +297,22 @@ public static class Claude
             (!Gateway.OwnsEnvToken(profile, env) && variables.GetValueOrDefault(Gateway.TokenOwner) != profile.Name))
             LoginStore.Record(profile.Name, loggedIn: r.Status == 0, env.Paths);
         return r.Status == 0;
+    }
+
+    internal static bool? ImportedLogin(Profile profile, HopperEnvironment env)
+    {
+        if (Locate(env) is not { } claude) return null;
+        var variables = Profiles.Environment(profile, env.Vars);
+        foreach (var key in Gateway.ApiVariables.Concat(new[] { "CLAUDE_CODE_OAUTH_TOKEN", Gateway.TokenOwner, McpShare.EnvVar,
+            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CREDENTIALS_DIRECTORY" })) variables.Remove(key);
+        variables["HOME"] = variables["USERPROFILE"] = env.Home;
+        variables["DISABLE_UPDATES"] = "1";
+        return Shell.Run(claude, ["auth", "status"], timeout: 15, env: variables).Status switch
+        {
+            0 => true,
+            1 => false,
+            _ => null
+        };
     }
 
     private static bool HasKey(Profile profile, HopperEnvironment env)

@@ -15,6 +15,7 @@ internal sealed unsafe partial class WindowsFiles
     {
         at = Path.TrimEndingDirectorySeparator(Path.GetFullPath(at));
         target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+        var data = JunctionData(target);
         using (var folder = Look(target))
             if (folder is null || !IsFolder(folder)) throw new HopperException($"cannot link {at} to {target}: that is not a folder");
         foreach (var place in new[] { target, FolderOf(at) })
@@ -29,7 +30,7 @@ internal sealed unsafe partial class WindowsFiles
         if (!CreateDirectoryW(Native(at), 0)) throw Failed(Marshal.GetLastPInvokeError(), "link", at);
         try
         {
-            MakeJunction(at, target);
+            MakeJunction(at, data);
             if (!Same(at, target)) throw new HopperException($"cannot link {at} to {target}: the new link leads elsewhere");
         }
         catch
@@ -40,21 +41,28 @@ internal sealed unsafe partial class WindowsFiles
         }
     }
 
-    private static void MakeJunction(string at, string target)
+    internal static byte[] JunctionData(string target)
     {
         var there = @"\??\" + target;
         int thereSize = there.Length * sizeof(char), shownSize = target.Length * sizeof(char);
         // REPARSE_DATA_BUFFER: tag, length, 0, then offset and length of the real and of the shown name, then both names, each closed with a 0.
-        const int header = 8, places = 8;
-        var data = new byte[header + places + thereSize + 2 + shownSize + 2];
+        const int header = 8, places = 8, maxBufferSize = 16 * 1024;
+        var size = header + places + thereSize + 2 + shownSize + 2;
+        if (size > maxBufferSize) throw new IOException("The target path is too long for a junction.");
+        var data = new byte[size];
         BitConverter.TryWriteBytes(data.AsSpan(0), 0xA0000003);
-        BitConverter.TryWriteBytes(data.AsSpan(4), checked((ushort)(data.Length - header)));
+        BitConverter.TryWriteBytes(data.AsSpan(4), (ushort)(data.Length - header));
         BitConverter.TryWriteBytes(data.AsSpan(10), (ushort)thereSize);
         BitConverter.TryWriteBytes(data.AsSpan(12), (ushort)(thereSize + 2));
         BitConverter.TryWriteBytes(data.AsSpan(14), (ushort)shownSize);
         MemoryMarshal.AsBytes(there.AsSpan()).CopyTo(data.AsSpan(header + places));
         MemoryMarshal.AsBytes(target.AsSpan()).CopyTo(data.AsSpan(header + places + thereSize + 2));
 
+        return data;
+    }
+
+    private static void MakeJunction(string at, byte[] data)
+    {
         using var handle = Find(at, GenericWrite, flags: OpenItself) ?? throw Failed(FileNotFound, "link", at);
         const uint setReparsePoint = 0x000900A4;
         fixed (byte* bytes = data)
@@ -98,10 +106,10 @@ internal sealed unsafe partial class WindowsFiles
         return first is not null && second is not null && Identity(first) == Identity(second);
     }
 
-    private static FileIdentity Identity(SafeFileHandle handle)
+    private static EntryIdentity Identity(SafeFileHandle handle)
     {
-        FileIdentity id;
-        if (GetFileInformationByHandleEx(handle, FileIdInfo, &id, sizeof(FileIdentity))) return id;
+        EntryIdentity id;
+        if (GetFileInformationByHandleEx(handle, FileIdInfo, &id, sizeof(EntryIdentity))) return id;
         // Network drives and FAT know only the shorter one.
         var info = Info(handle);
         return new(info.Volume, (ulong)info.IndexHigh << 32 | info.IndexLow, 0);

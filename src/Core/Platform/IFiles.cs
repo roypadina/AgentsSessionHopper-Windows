@@ -1,5 +1,8 @@
 namespace SessionHopper.Platform;
 
+internal enum FileKind { Missing, File, Directory, Link, Other }
+internal readonly record struct EntryIdentity(ulong Volume, ulong Low, ulong High);
+
 /// <summary>
 /// Files that several of our processes use at the same time. The rules per file are in <c>FILES.md</c>.
 /// A file somebody else has open is busy, not missing: every call tries again for a moment and then throws <see cref="IOException"/>.
@@ -24,6 +27,16 @@ internal interface IFiles
     /// </summary>
     bool Take(string from, string to);
 
+    // These look at the named entry itself, even when a link has no target.
+    FileKind Kind(string path);
+    EntryIdentity? IdentityOf(string path);
+    void RemoveOwned(string path, EntryIdentity identity, bool directory);
+    StringComparison PathComparison { get; }
+
+    byte[] ReadBounded(string path, int limit);
+    bool WriteExclusive(string path, ReadOnlySpan<byte> data);
+    void ReplacePrivate(string path, ReadOnlySpan<byte> data);
+
     bool Exists(string path);
     long? Size(string path);
 
@@ -31,7 +44,7 @@ internal interface IFiles
     double? Modified(string path);
 
     /// <summary>A lock between processes, held until disposed. The system lets go of it when the holder dies.</summary>
-    IDisposable Lock(string path);
+    IDisposable Lock(string path, bool noFollow = false);
 
     /// <summary>The same, or null when somebody holds it.</summary>
     IDisposable? TryLock(string path);
@@ -50,6 +63,7 @@ internal interface IFiles
 
     /// <summary>Makes a folder only this user, the system and the administrators can open. An existing folder keeps its rights.</summary>
     void MakePrivateFolder(string path);
+    void MakePrivateFolderExclusive(string path);
 
     /// <summary>Who else than this user, the system and the administrators can read or change <paramref name="path"/>. Null: cannot tell.</summary>
     IReadOnlyList<string>? OthersWithAccess(string path);

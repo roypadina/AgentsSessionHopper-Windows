@@ -23,6 +23,26 @@ internal sealed unsafe partial class WindowsFiles
         PrivateRights(new DirectorySecurity(), InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit).CreateDirectory(Path.GetFullPath(path));
     }
 
+    public void MakePrivateFolderExclusive(string path)
+    {
+        var rights = PrivateRights(new DirectorySecurity(), InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit)
+            .GetSecurityDescriptorBinaryForm();
+        fixed (byte* p = rights)
+        {
+            var security = new FolderSecurity { Length = sizeof(FolderSecurity), Descriptor = p };
+            if (!CreateDirectoryW(Native(path), (nint)(&security)))
+                throw Failed(Marshal.GetLastPInvokeError(), "make folder", path);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FolderSecurity
+    {
+        internal int Length;
+        internal byte* Descriptor;
+        internal int InheritHandle;
+    }
+
     /// <summary>This user, the system and the administrators, and nothing from the folder above.</summary>
     private static T PrivateRights<T>(T rights, InheritanceFlags inherit) where T : FileSystemSecurity
     {

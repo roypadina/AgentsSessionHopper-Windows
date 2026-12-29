@@ -31,6 +31,9 @@ internal sealed partial class CommandLine
                                                   (--stale: only profiles with no sample in 6 h; the app does this by itself)
           sessionhopper profiles [list|import|add <name> [--dir D] [--no-share] [--no-login]
                                   |remove <name>|order a,b,c|export-config-dir <name> on|off]
+          sessionhopper profiles export <file>|- [--force]   write a portable profile list (- for stdout)
+          sessionhopper profiles import <file> [--dry-run] [--yes] [--settings] [--allow-paid]
+          sessionhopper profiles import --undo [--yes]        undo the latest file import
           sessionhopper profiles label <name> <text>|--clear  display name shown in the app and lists; the name itself never changes
           sessionhopper profiles share <name> [--dry-run]  link history, task lists, /rewind and setup to the first profile
                                                   and the live-session list (messaging across accounts)
@@ -60,6 +63,7 @@ internal sealed partial class CommandLine
                                                   any Anthropic-compatible gateway (e.g. LiteLLM in front of an OpenAI key)
           sessionhopper profiles key <name> < file    store that profile's secret: its API key, or for a Claude
                                                   profile on a server a `claude setup-token` ({{CliWords.SecretStore}})
+          sessionhopper profiles key <name> --remove  remove a default key or token for a name no longer in use
           sessionhopper login <profile>             run `claude auth login` for that profile
           sessionhopper login <profile> --token     make a `claude setup-token` for it in a throwaway folder, paste it
                                                   (several lines are fine), check it works and is not another profile's account

@@ -6,8 +6,9 @@ internal sealed partial class CommandLine
 {
     private int ProfilesCommand(List<string> a)
     {
-        var config = HopperConfig.Load(env.Paths);
         var sub = a.Count == 0 ? "list" : Pop(a);
+        if (sub == "export" || (sub == "import" && a.Count > 0)) return ProfileFileCommand(sub, a);
+        var config = HopperConfig.Load(env.Paths);
         var name = a.FirstOrDefault();
         var profile = name is null ? null : config.Profile(name);
         void Save() { if (config.Save(env.Paths) is { } note) Out(note); }
@@ -92,7 +93,13 @@ internal sealed partial class CommandLine
                 Out("Order: " + string.Join(", ", config.Profiles.Select(p => p.Name)));
                 break;
             case "key":
-                if (profile is null) return Die("usage: sessionhopper profiles key <profile> < file   (API key, or a Claude setup-token)");
+                if (a is [var stored, "--remove"])
+                {
+                    Gateway.RemoveStoredProfileKey(stored, env);
+                    Out($"Removed the key or token for '{stored}'.");
+                    return 0;
+                }
+                if (a.Count != 1 || profile is null) return Die("usage: sessionhopper profiles key <profile> < file   (API key, or a Claude setup-token)");
                 if (Terminal.InputIsTerminal) Say($"paste the key, then {CliWords.EndInput}");
                 var raw = ReadSecret();
                 Out($"{name}: key stored in {Gateway.StoreKey(profile.IsGateway ? raw : ParseSetupToken(raw), profile, env)}");
@@ -151,6 +158,70 @@ internal sealed partial class CommandLine
             default:
                 return Die($"unknown: profiles {sub}");
         }
+        return 0;
+    }
+
+    private int ProfileFileCommand(string sub, List<string> args)
+    {
+        bool Confirm(string action, bool yes)
+        {
+            if (yes) return true;
+            if (!Terminal.InputIsTerminal) { Say("Use --yes to confirm this change."); return false; }
+            Say($"{action} [y/N]");
+            return Console.ReadLine()?.Trim().ToLowerInvariant() is "y" or "yes";
+        }
+
+        if (sub == "export")
+        {
+            if (args is not ([_] or [_, "--force"]) || (args[0] != "-" && args[0].StartsWith('-')))
+                return Die("Usage: sessionhopper profiles export <file>|- [--force]");
+            var exported = ProfileFile.Export(env);
+            string[] lines = ["In the file", .. exported.Included, "Not in the file", .. exported.Omitted];
+            if (args[0] == "-")
+            {
+                using var stdout = Console.OpenStandardOutput();
+                stdout.Write(exported.Data);
+                foreach (var line in lines) Say(line);
+            }
+            else
+            {
+                exported.Write(args[0], force: args.Count == 2);
+                foreach (var line in lines) Out(line);
+            }
+            return 0;
+        }
+
+        if (args[0] == "--undo")
+        {
+            if (args is not ([_] or [_, "--yes"])) return Die("Usage: sessionhopper profiles import --undo [--yes]");
+            if (ProfileImport.PlanUndo(env) is not { } undo) { Out("There is no profile import to undo."); return 0; }
+            foreach (var line in undo.Sentences) Out(line);
+            if (!Confirm("Undo this import?", args.Count == 2)) return 1;
+            if (ProfileImport.UndoImport(undo, env) is { } note) Say(note);
+            Out("Import undone.");
+            return 0;
+        }
+
+        var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
+        if (args[0].StartsWith('-') || flags.Count != args.Count - 1 ||
+            flags.Any(flag => flag is not ("--dry-run" or "--yes" or "--settings" or "--allow-paid")))
+            return Die("Usage: sessionhopper profiles import <file> [--dry-run] [--yes] [--settings] [--allow-paid]");
+        var file = ProfileFile.Read(args[0]);
+        var source = ProfileImport.SnapshotOf(env.Paths);
+        var choices = new ProfileImport.Choices(flags.Contains("--settings"), flags.Contains("--allow-paid"));
+        var plan = ProfileImport.MakePlan(file, source, ProfileImport.FactsFor(file, source, env), env, choices);
+        foreach (var (title, lines) in new[] { ("Adds", plan.Adds), ("Changes", plan.Changes), ("Left out", plan.LeftOut), ("Stays", plan.Stays) })
+        {
+            Out(title);
+            foreach (var line in lines) Out("  " + line);
+        }
+        if (plan.Refusal is { } refusal) return Die(refusal);
+        if (!plan.HasChanges) { Out("Nothing to import."); return 0; }
+        if (flags.Contains("--dry-run")) return 0;
+        if (!Confirm("Import these profiles and settings?", flags.Contains("--yes"))) return 1;
+        var result = ProfileImport.Apply(plan, env);
+        Out("Import complete.");
+        foreach (var login in ProfileImport.CheckLogins(result, env).Logins) Out(login.Sentence);
         return 0;
     }
 

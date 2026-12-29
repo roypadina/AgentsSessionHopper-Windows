@@ -60,6 +60,14 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
   never a key file. The guard of a hook runs after the hook's own work and waits at most about 2 seconds.
   `Claude.AuthEnvironment` asks about the profile's own account, so it leaves the shared store out. `Scripts/claude-store` and the workflow
   "Claude store" show with made-up sign-ins what Claude Code for Windows does with the folder.
+- Profile file import uses an exclusive private folder with the same ACL as
+  `MakePrivateFolder`, and a junction to the resolved `projects` folder.
+  Profile folders and their settings and sign-in files reject reparse points,
+  including dangling ones. Folder paths in the preview use Windows spelling.
+  An imported `.claude` folder uses Claude's default sign-in regardless of
+  letter case on Windows. Swift uses the default sign-in for `.claude` exactly.
+  The stored-key check asks whether the encrypted file exists. It leaves the
+  contents unread. The portable JSON has the same bytes on both systems.
 
 ## Not on Windows
 

@@ -240,6 +240,23 @@ public sealed partial record HopperConfig
     {
         // Nothing is saved over a file that cannot be read, whoever saves.
         var stored = Load(paths);
+        ValidateForSave();
+        // Before the profile is in the list: no session must start on it with that token.
+        var forgotten = imported ? null : Gateway.ForgetSecrets(Profiles.Where(p => !p.IsGateway
+            && !stored.Profiles.Exists(old => !old.IsGateway && old.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))), paths);
+        // The stored ntfy token belongs to the server it was stored for, not to the one that is entered next.
+        if (Alerts.NtfyTokenServer is null && stored.Alerts.NtfyServer is { } server && server != Alerts.NtfyServer) Alerts.NtfyTokenServer = server;
+        if (Alerts.NtfyServer is null) Alerts.NtfyTokenServer = null;
+        FileIO.Encode(this, paths.Config);
+        return forgotten;
+    }
+
+    // Import has already checked the exact source bytes, validated and encoded the config for its backup.
+    // Publish those bytes once, with no secret cleanup or adjustment of unrelated alert settings.
+    internal static void SaveImport(string path, byte[] data) => FileIO.Write(data, path);
+
+    internal void ValidateForSave()
+    {
         if (!(SuggestThreshold > 0 && SuggestThreshold < HardThreshold && HardThreshold <= 100))
             throw new HopperException(FormattableString.Invariant(
                 $"thresholds must satisfy 0 < suggest ({Math.Truncate(SuggestThreshold):0}) < hard ({Math.Truncate(HardThreshold):0}) <= 100"));
@@ -264,14 +281,6 @@ public sealed partial record HopperConfig
         }
         Warmup.Validate("warm-up");
         foreach (var profile in Profiles) profile.Warmup?.Validate(profile.Name);
-        // Before the profile is in the list: no session must start on it with that token.
-        var forgotten = imported ? null : Gateway.ForgetSecrets(Profiles.Where(p => !p.IsGateway
-            && !stored.Profiles.Exists(old => !old.IsGateway && old.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))), paths);
-        // The stored ntfy token belongs to the server it was stored for, not to the one that is entered next.
-        if (Alerts.NtfyTokenServer is null && stored.Alerts.NtfyServer is { } server && server != Alerts.NtfyServer) Alerts.NtfyTokenServer = server;
-        if (Alerts.NtfyServer is null) Alerts.NtfyTokenServer = null;
-        FileIO.Encode(this, paths.Config);
-        return forgotten;
     }
     public Profile? Profile(string name) => Profiles.Find(profile => profile.Name == name);
     public double Suggest(string name) => Profile(name)?.SuggestThreshold ?? SuggestThreshold;

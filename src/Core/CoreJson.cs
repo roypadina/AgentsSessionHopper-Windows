@@ -20,6 +20,8 @@ namespace SessionHopper;
         typeof(CoreJsonDictionary<WarmupState.Profile>),
     ])]
 [JsonSerializable(typeof(HopperConfig))]
+[JsonSerializable(typeof(ProfileFile.Payload))]
+[JsonSerializable(typeof(ProfileImport.Backup))]
 [JsonSerializable(typeof(Profile))]
 [JsonSerializable(typeof(AlertStyle))]
 [JsonSerializable(typeof(AlertKind))]

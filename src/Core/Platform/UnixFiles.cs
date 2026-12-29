@@ -16,6 +16,63 @@ internal sealed unsafe class UnixFiles : IFiles
         catch (UnauthorizedAccessException e) { throw new IOException(e.Message, e); }
     }
 
+    public StringComparison PathComparison => StringComparison.Ordinal;
+
+    private static Stat? Entry(string path)
+    {
+        if (StatEntry(path, out var stat) == 0) return stat;
+        if (Errno is ENOENT or ENOTDIR) return null;
+        throw new IOException($"cannot read {path}: {Error()}");
+    }
+
+    private static FileKind Kind(Stat stat) => (stat.Mode & 0xF000) switch
+    {
+        0x8000 => FileKind.File,
+        0x4000 => FileKind.Directory,
+        0xA000 => FileKind.Link,
+        _ => FileKind.Other
+    };
+
+    public FileKind Kind(string path) => Entry(path) is { } stat ? Kind(stat) : FileKind.Missing;
+
+    public EntryIdentity? IdentityOf(string path) => Entry(path) is { } stat ? new(stat.Device, stat.Inode, 0) : null;
+
+    public void RemoveOwned(string path, EntryIdentity identity, bool directory)
+    {
+        if (IdentityOf(path) != identity) return;
+        if ((directory ? rmdir(path) : unlink(path)) != 0 && Errno is not (ENOENT or ENOTDIR))
+            throw new IOException($"cannot remove {path}: {Error()}");
+    }
+
+    public byte[] ReadBounded(string path, int limit)
+    {
+        const int nonBlocking = 4;
+        var fd = open(path, nonBlocking | O_CLOEXEC, 0);
+        if (fd < 0) throw new IOException($"cannot read {path}: {Error()}");
+        using var handle = new Microsoft.Win32.SafeHandles.SafeFileHandle((nint)fd, ownsHandle: true);
+        if (StatFile(fd, out var stat) != 0 || Kind(stat) != FileKind.File) throw new IOException("not a regular file");
+        using var stream = new FileStream(handle, FileAccess.Read);
+        return FileIO.ReadBounded(stream, limit);
+    }
+
+    public bool WriteExclusive(string path, ReadOnlySpan<byte> data)
+    {
+        var fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, Shared);
+        if (fd < 0)
+        {
+            if (Errno == EEXIST) return false;
+            throw new IOException($"cannot write {path}: {Error()}");
+        }
+        try { WriteAll(fd, data, path); } finally { close(fd); }
+        return true;
+    }
+
+    public void ReplacePrivate(string path, ReadOnlySpan<byte> data)
+    {
+        MakePrivateFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        WriteNew(path, data, Private);
+    }
+
     public void Replace(string path, ReadOnlySpan<byte> data)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -89,15 +146,21 @@ internal sealed unsafe class UnixFiles : IFiles
         return (f.LastWriteTimeUtc - DateTime.UnixEpoch).TotalSeconds;
     }
 
-    public IDisposable Lock(string path) => Flock(path, wait: true)!;
+    public IDisposable Lock(string path, bool noFollow = false) => Flock(path, wait: true, noFollow)!;
     public IDisposable? TryLock(string path) => Flock(path, wait: false);
 
-    private static Held? Flock(string path, bool wait)
+    private static Held? Flock(string path, bool wait, bool noFollow = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Not a FileStream: .NET takes a lock of its own on every file it opens, and that is the same kind of lock.
-        var fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, Private);
+        const int noLinks = 0x100, nonBlocking = 4;
+        var fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC | (noFollow ? noLinks | nonBlocking : 0), Private);
         if (fd < 0) throw new IOException($"cannot open {path}: {Error()}");
+        if (noFollow && (StatFile(fd, out var stat) != 0 || Kind(stat) != FileKind.File))
+        {
+            close(fd);
+            throw new IOException($"cannot lock {path}: it is not a regular file");
+        }
         while (flock(fd, LOCK_EX | (wait ? 0 : LOCK_NB)) != 0)
         {
             var e = Errno;
@@ -152,6 +215,11 @@ internal sealed unsafe class UnixFiles : IFiles
         Directory.CreateDirectory(path, mine);
         // One that was there keeps its mode.
         File.SetUnixFileMode(path, mine);
+    }
+
+    public void MakePrivateFolderExclusive(string path)
+    {
+        if (mkdir(path, 0b111_000_000) != 0) throw new IOException($"cannot make folder {path}: {Error()}");
     }
 
     public IReadOnlyList<string>? OthersWithAccess(string path)

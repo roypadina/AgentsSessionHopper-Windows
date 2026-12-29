@@ -27,7 +27,7 @@ internal static class ProfileSheets
         finally { model.Finished -= window.Close; }
     }
 
-    private static PDWindow Sheet(Window owner, string title, FrameworkElement body, double width)
+    internal static PDWindow Sheet(Window owner, string title, FrameworkElement body, double width)
     {
         var work = PDScreen.Room(owner);
         body.MaxHeight = Math.Max(1, work.Height - 48);
@@ -184,7 +184,7 @@ internal static class ProfileSheets
         }
     }
 
-    private static void Keys(PDSetupSheet sheet, Func<Press?> enter, Func<Press?> escape)
+    internal static void Keys(PDSetupSheet sheet, Func<Press?> enter, Func<Press?> escape)
     {
         KeyboardNavigation.SetTabIndex(sheet.Children[^1], 0);
         KeyboardNavigation.SetTabIndex(sheet.Children[1], 1);

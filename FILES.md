@@ -8,7 +8,8 @@ the status line of every session (one process per call), the command line, the a
 - Opened so that others may read, write, rename and delete meanwhile.
 - Busy is not missing, and it has two faces: `IOException` and, at the very moment of a replace, `UnauthorizedAccessException`. Try again for up to 2 seconds, then fail with an error. A hook that fails prints nothing and exits 0.
 - A lock is a file of its own that is never renamed or deleted, except `sessions/<id>.lock`. The system frees it when its holder dies. Never hold two,
-  except `.limits-<p>.lock` inside `.warmup.lock`, and any of them while `sessions/<id>.lock` is held.
+  except `.limits-<p>.lock` inside `.warmup.lock`, `removed-profiles.json.lock` inside `.profiles-import.lock` during undo,
+  and any of them while `sessions/<id>.lock` is held.
 
 | File | Writes | Reads | How |
 |---|---|---|---|
@@ -39,3 +40,5 @@ the status line of every session (one process per call), the command line, the a
 | `kit.json`, `Updates/`, `setup.json` | app; the setup writes `setup.json` once | app | Windows only: what updates, guide, cards and usage data remember, a downloaded update, and the choice about usage data made in the setup |
 | `shell-setup.json` | command line, app | command line, app | Windows only: PATH and the shells' files as they were before the setup. Written before anything is changed, removed when all is back. Under `.shell-setup.lock` |
 | `command-path.json` | app, uninstaller | app, uninstaller | Windows only: records whether the app added its command folder to the user's PATH. Removed on uninstall. Under `.shell-setup.lock` |
+| `.profiles-import.lock` | app, command line | app, command line | Serializes file import and undo. Ordinary settings writers use their existing rules. Import checks the exact config bytes again before saving |
+| `backups/profiles-import-*/` | app, command line | app, command line | Private directory. `before.json` keeps exact original bytes (or `no-before` marks their absence), `after.json` keeps the bytes to save. `pending.json` records added names, made folders and checks for the original config bytes, then becomes `complete.json` after save. Undo takes the latest complete backup, changes the marker to `undone.json` and restores the original config. Folders and sign-ins stay |

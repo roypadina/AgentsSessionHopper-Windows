@@ -23,6 +23,10 @@ internal static class SettingsMorePictures
         new("profile-add-gateway", () => Add(ProfileKind.Gateway), 530),
         new("profile-add-created", () => Add(ProfileKind.Claude, "studio"), 530),
         new("profile-add-clash", () => Add(ProfileKind.Claude, "work"), 530),
+        new("profile-export", Export, ProfileFileSheets.Width),
+        new("profile-import", Import, ProfileFileSheets.Width),
+        new("profile-import-result", () => Import(showResult: true), ProfileFileSheets.Width),
+        new("profile-undo-warning", () => ProfileFileSheets.UndoWarning(Gateway.UnrecordedRemoval, () => { }), ProfileFileSheets.Width),
     ];
 
     private static void Profiles(SampleWorld w)
@@ -53,6 +57,46 @@ internal static class SettingsMorePictures
     {
         using var w = Samples.World();
         return AboutWindowView.Make(w.App.About);
+    }
+
+    private static FrameworkElement Export()
+    {
+        using var world = Samples.World();
+        var file = ProfileFile.Export(world.Env);
+        var preview = ProfileFileSheets.ExportView(file, () => { }, () => { });
+        if (preview is not PadinaDesign.PDSetupSheet sheet ||
+            sheet.Children[^1] is not System.Windows.Controls.ScrollViewer { Focusable: true, IsTabStop: true })
+            throw new InvalidOperationException("The export preview must allow keyboard focus for scrolling.");
+        return preview;
+    }
+
+    private static FrameworkElement Import() => Import(showResult: false);
+
+    private static FrameworkElement Import(bool showResult)
+    {
+        using var world = Samples.World();
+        ProfileFile.Export(new HopperConfig
+        {
+            Profiles =
+            [
+                new("personal", world.Home(".claude"), false, label: "Personal"),
+                new("work", world.Home(".claude-work"), true, label: "Engineering"),
+                new("studio", world.Home(".claude-studio"), true) { ExtraUsage = true },
+                new("reserve", world.Home(".claude-reserve"), true),
+                new("openrouter", world.Home(".claude-old"), true)
+            ]
+        }, world.Env.Home).Write(world.Home("portable.json"));
+        var (model, problem) = world.App.Settings.Profiles.Files.Import(world.Home("portable.json")).GetAwaiter().GetResult();
+        var preview = model ?? throw new InvalidOperationException(problem);
+        preview.Settings.Set(true).GetAwaiter().GetResult();
+        if (showResult)
+        {
+            world.Engine.Logins["studio"] = true;
+            world.Engine.Logins["reserve"] = false;
+            Directory.CreateDirectory(world.Home(".claude", "projects"));
+            preview.Import.Run().GetAwaiter().GetResult();
+        }
+        return ProfileFileSheets.ImportView(preview, () => { }, () => Task.CompletedTask);
     }
 
     private static FrameworkElement Rename(bool clash)

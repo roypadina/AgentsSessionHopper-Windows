@@ -57,6 +57,9 @@ public sealed class AppModel : Observable
 
     /// <summary>The Warm-up page is open: only then its plan is worked out.</summary>
     internal bool WantsWarmup { get; set; }
+    internal bool WantsProfileFiles { get; set; }
+    internal bool CanUndoProfileFile { get; private set; }
+    internal bool ProfileFileWriting { get; private set; }
 
     /// <summary>Told about every look at the state, also one without news.</summary>
     internal event Action<HopperSnapshot, IReadOnlyList<AlertRecord>>? Looked;
@@ -64,7 +67,7 @@ public sealed class AppModel : Observable
     private readonly HopCounter hopCounter = new(pid => FileIO.IsAlive(pid));
 
     private sealed record State(HopperSnapshot Snapshot, bool HoldAll, List<Profile> Discovered, Dictionary<string, List<LimitResets.Grant>> Resets,
-        List<AlertRecord> Alerts, Warmup.Context? Warmup, AppSettings Settings, string Key);
+        List<AlertRecord> Alerts, Warmup.Context? Warmup, AppSettings Settings, string Key, bool CanUndoProfileFile);
 
     private AppSettings? stored;
     private string key = "";
@@ -226,7 +229,9 @@ public sealed class AppModel : Observable
             var warmup = WantsWarmup ? Warmup.Context.Load(Env, now) : null;
             stored ??= AppSettings.Load(Env.Paths);
             var holdAll = FileIO.Exists(Env.Paths.HoldAll);
-            state = new State(s, holdAll, found, resets, Alerts.Read(Env.Paths, last: 50), warmup, stored, KeyOf(s, holdAll, found, resets, warmup));
+            var canUndo = WantsProfileFiles && ProfileImport.HasUndoBackup(Env.Paths);
+            state = new State(s, holdAll, found, resets, Alerts.Read(Env.Paths, last: 50), warmup, stored,
+                KeyOf(s, holdAll, found, resets, warmup), canUndo);
         });
         return (state, problem);
     }
@@ -254,7 +259,8 @@ public sealed class AppModel : Observable
         ReadProblem = problem;
         if (state is not null)
         {
-            news |= key != state.Key || Settings != state.Settings || !Loaded;
+            news |= key != state.Key || Settings != state.Settings || CanUndoProfileFile != state.CanUndoProfileFile || !Loaded;
+            CanUndoProfileFile = state.CanUndoProfileFile;
             (Snapshot, HoldAll, Discovered, Resets, WarmupContext, Settings, key) =
                 (state.Snapshot, state.HoldAll, state.Discovered, state.Resets, state.Warmup, state.Settings, state.Key);
             Loaded = true;
@@ -747,6 +753,33 @@ public sealed class AppModel : Observable
             LoggedIn = known;
             return r.Item2;
         });
+    }
+
+    internal async Task<Outcome> WriteProfileFile(Action job, Func<string?>? note = null)
+    {
+        if (stopped) return new("The app is quitting. Open it again to change profiles.");
+        if (ProfileFileWriting) return new("A profile file change is already in progress.");
+        ProfileFileWriting = true;
+        Tell();
+        // Act counts the whole transaction as file work. The Windows quit path waits for it.
+        try { return await Act(job, note); }
+        finally
+        {
+            ProfileFileWriting = false;
+            Tell();
+        }
+    }
+
+    internal void RememberImportedLogins(ProfileImport.Result result)
+    {
+        var known = new Dictionary<string, bool>(LoggedIn, StringComparer.Ordinal);
+        foreach (var (name, status) in result.Logins)
+        {
+            if (Config.Profile(name) is not { } local || !result.Added.Contains(local)) continue;
+            if (status == ProfileImport.Login.State.NotChecked) known.Remove(name);
+            else known[name] = status == ProfileImport.Login.State.SignedIn;
+        }
+        LoggedIn = known;
     }
 
     internal string LoginCommand(Profile p) => Profiles.LoginCommand(p, Env.Tilde);

@@ -110,6 +110,7 @@ public class Engine
 {
     public virtual bool ClaudeFound(HopperEnvironment env) => Claude.Locate(env) is not null;
     public virtual bool? IsLoggedIn(Profile profile, HopperEnvironment env) => Claude.IsLoggedIn(profile, env);
+    public virtual bool? ImportedLogin(Profile profile, HopperEnvironment env) => Claude.ImportedLogin(profile, env);
 
     public virtual (List<string> Lines, bool Ok) RefreshUsage(Profile profile, HopperEnvironment env)
     {

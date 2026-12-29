@@ -29,10 +29,58 @@ internal sealed unsafe partial class WindowsFiles : IFiles
         }
     }
 
+    public StringComparison PathComparison => StringComparison.OrdinalIgnoreCase;
+
+    public FileKind Kind(string path)
+    {
+        using var handle = Find(path, ReadAttributes, flags: OpenItself);
+        return handle is null ? FileKind.Missing : Kind(handle);
+    }
+
+    private static FileKind Kind(SafeFileHandle handle)
+    {
+        if (GetFileType(handle) != 1) return FileKind.Other;
+        var attributes = Info(handle).Attributes;
+        if ((attributes & FileAttributes.ReparsePoint) != 0) return FileKind.Link;
+        return (attributes & FileAttributes.Directory) != 0 ? FileKind.Directory : FileKind.File;
+    }
+
+    public EntryIdentity? IdentityOf(string path)
+    {
+        using var handle = Find(path, ReadAttributes, flags: OpenItself);
+        return handle is null ? null : Identity(handle);
+    }
+
+    public void RemoveOwned(string path, EntryIdentity identity, bool directory)
+    {
+        using var handle = Find(path, Delete | ReadAttributes, flags: OpenItself);
+        if (handle is null || Identity(handle) != identity) return;
+        var kind = Kind(handle);
+        if (directory ? kind == FileKind.Directory : kind is FileKind.File or FileKind.Link)
+            if (Discard(handle) is not 0 and var error) throw Failed(error, "remove", path);
+    }
+
+    public byte[] ReadBounded(string path, int limit)
+    {
+        using var handle = Find(path, GenericRead) ?? throw Failed(FileNotFound, "read", path);
+        if (GetFileType(handle) != 1 || IsFolder(handle)) throw new IOException("not a regular file");
+        using var stream = new FileStream(handle, FileAccess.Read);
+        return FileIO.ReadBounded(stream, limit);
+    }
+
+    public bool WriteExclusive(string path, ReadOnlySpan<byte> data)
+    {
+        FileStream stream;
+        try { stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read); }
+        catch (IOException e) when (Code(e) is FileExists or AlreadyExists) { return false; }
+        using (stream) stream.Write(data);
+        return true;
+    }
+
     public void Replace(string path, ReadOnlySpan<byte> data) => Put(path, data, OwnRights(path));
 
     /// <summary>The same for a file that only this user, the system and the administrators may open, from its first moment. Makes such a folder.</summary>
-    internal void ReplacePrivate(string path, ReadOnlySpan<byte> data)
+    public void ReplacePrivate(string path, ReadOnlySpan<byte> data)
     {
         MakePrivateFolder(FolderOf(path));
         Put(path, data, null, PrivateRights(new FileSecurity(), InheritanceFlags.None));
@@ -164,17 +212,22 @@ internal sealed unsafe partial class WindowsFiles : IFiles
         return handle is null ? null : (Info(handle).Written - UnixEpoch) / 1e7;
     }
 
-    public IDisposable Lock(string path) => Hold(path, wait: true)!;
+    public IDisposable Lock(string path, bool noFollow = false) => Hold(path, wait: true, noFollow)!;
     public IDisposable? TryLock(string path) => Hold(path, wait: false);
 
     /// <summary>
     /// A lock on the first byte, not a file opened for us alone: a virus scanner that looks at the file must not count as a holder.
     /// The handle is the lock. Not shared for deleting, so nobody can take the file away under it.
     /// </summary>
-    private static SafeFileHandle? Hold(string path, bool wait)
+    private static SafeFileHandle? Hold(string path, bool wait, bool noFollow = false)
     {
         Directory.CreateDirectory(FolderOf(path));
-        var handle = Find(path, GenericRead | GenericWrite, ShareRead | ShareWrite, mode: OpenAlways)!;
+        var handle = Find(path, GenericRead | GenericWrite, ShareRead | ShareWrite, flags: noFollow ? OpenItself : 0, mode: OpenAlways)!;
+        if (noFollow && Kind(handle) != FileKind.File)
+        {
+            handle.Dispose();
+            throw new IOException($"cannot lock {path}: it is not a regular file");
+        }
         var place = new NativeOverlapped();
         if (LockFileEx(handle, LockExclusive | (wait ? 0 : LockFailAtOnce), 0, 1, 0, &place)) return handle;
         var error = Marshal.GetLastPInvokeError();

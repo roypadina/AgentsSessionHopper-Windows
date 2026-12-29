@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using SessionHopper.Platform;
 
@@ -55,6 +56,69 @@ public static class Gateway
         var names = added.Select(p => p.Name).Where(name => FileIO.Exists(Path.Combine(SecretsDir(paths), name))).ToList();
         foreach (var name in names) Os.Files.DeleteSecret(SecretsDir(paths), name);
         return names.Count == 0 ? null : $"Removed the key or token that was still stored for {string.Join(", ", names)}, from an earlier profile of that name.";
+    }
+
+    public enum StoredKey { Absent, Present, Unknown }
+
+    /// <summary>Checks for a name-bound secret without opening or decrypting it.</summary>
+    public static StoredKey StoredKeyFor(string name, HopperEnvironment env)
+    {
+        if (!ProfileFile.ValidName(name)) return StoredKey.Unknown;
+        try
+        {
+            var kind = Os.Files.Kind(Path.Combine(SecretsDir(env), name));
+            return kind switch
+            {
+                FileKind.Missing => StoredKey.Absent,
+                FileKind.Other => StoredKey.Unknown,
+                _ => StoredKey.Present
+            };
+        }
+        catch (Exception e) when (FileIO.IsFileError(e) || e is ArgumentException or NotSupportedException)
+        { return StoredKey.Unknown; }
+    }
+
+    /// <summary>Only an orphaned default credential may be removed here.</summary>
+    public static void RemoveStoredProfileKey(string name, HopperEnvironment env)
+    {
+        var path = Path.Combine(SecretsDir(env), name);
+        RequireOrphanedKey(name, path, env.Paths);
+        // The Unix backend is only used with test homes. Windows knows the current user's profile folder.
+        if (!OnWindows || !ProfileImport.SamePathSpelling(Path.TrimEndingDirectorySeparator(Path.GetFullPath(env.Home)),
+                Path.TrimEndingDirectorySeparator(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile))))
+            throw new HopperException("Use your own home folder to remove a stored key or token.");
+        try
+        {
+            if (Os.Files.Kind(path) is not (FileKind.File or FileKind.Link)) throw new IOException();
+            Os.Files.DeleteSecret(SecretsDir(env), name);
+        }
+        catch (Exception e) when (FileIO.IsFileError(e) || e is ArgumentException or NotSupportedException)
+        { throw new HopperException("The stored key could not be removed."); }
+    }
+
+    internal static void RequireOrphanedKey(string name, string defaultFile, StatePaths paths)
+    {
+        if (!ProfileFile.ValidName(name)) throw new HopperException("Enter a valid profile name.");
+        var source = ProfileImport.SnapshotOf(paths);
+        var profiles = source.Config.Profiles;
+        var nameFolded = ProfileFile.Fold(name);
+        if (profiles.Any(p => ProfileFile.Fold(p.Name) == nameFolded))
+            throw new HopperException($"'{name}' is still in the profile list. Remove it from the list first.");
+        var target = Os.Files.Resolve(defaultFile);
+        var identity = Os.Files.IdentityOf(target);
+        foreach (var p in profiles)
+        {
+            if (p.KeyFile is not { } key) continue;
+            var path = Os.Files.Resolve(Expand(key));
+            if (ProfileImport.SamePathSpelling(path, target) || (identity is not null && identity == Os.Files.IdentityOf(path)))
+                throw new HopperException($"'{p.Name}' uses this key file. Change that profile's key file first.");
+        }
+        if (Profiles.HasRunningSession(new HashSet<string>(StringComparer.Ordinal) { name }, paths))
+            throw new HopperException($"A session may still be running on '{name}'. End it before removing the stored key or token.");
+        var current = ProfileImport.SnapshotOf(paths);
+        var type = CoreJson.Compact.TypeInfo<List<Profile>>();
+        if (!JsonNode.DeepEquals(JsonSerializer.SerializeToNode(profiles, type), JsonSerializer.SerializeToNode(current.Config.Profiles, type)))
+            throw new HopperException("The profile list changed. Check it before removing the stored key or token.");
     }
 
     /// <summary>Where the key comes from, for messages: never the key itself.</summary>
@@ -157,15 +221,27 @@ public static class Gateway
     internal sealed record Removal([property: JsonRequired] string Name, [property: JsonRequired] double Time,
         [property: JsonRequired] List<string> GatewayVariables);
 
-    // Profiles.Remove holds the ledger lock across the config save and this write.
-    internal static bool RecordRemoval(Profile profile, StatePaths paths)
+    internal const string UnrecordedRemoval = "The removal could not be noted for sessions that are still open: end them, or a run started inside one can still use this profile's sign-in.";
+
+    internal static IDisposable LockRemovals(StatePaths paths)
+    {
+        try { return Os.Files.Lock(paths.RemovedProfiles + ".lock", noFollow: true); }
+        catch (Exception e) when (FileIO.IsFileError(e))
+        { throw new HopperException("The profile removal records could not be locked. Check the settings folder and try again."); }
+    }
+
+    // The caller holds the ledger lock across the config change and this write.
+    internal static bool RecordRemovals(IReadOnlyList<Profile> profiles, StatePaths paths)
     {
         var time = FileIO.Now();
         return FileIO.Try(() =>
         {
-            var variables = profile.IsGateway ? Environment(profile, "").Keys.Order(StringComparer.Ordinal).ToList() : [];
             var records = FileIO.Decode<List<Removal>>(paths.RemovedProfiles) ?? [];
-            records.Add(new(profile.Name, time, variables));
+            foreach (var profile in profiles)
+            {
+                var variables = profile.IsGateway ? Environment(profile, "").Keys.Order(StringComparer.Ordinal).ToList() : [];
+                records.Add(new(profile.Name, time, variables));
+            }
             var latest = records.OrderBy(r => r.Time).TakeLast(20).ToList();
             WritePrivate(JsonSerializer.SerializeToUtf8Bytes(latest, CoreJson.Compact.TypeInfo<List<Removal>>()), paths.RemovedProfiles);
         });
@@ -286,10 +362,5 @@ public static class Gateway
     }
 
     /// <summary>Private from its first moment, then renamed into place: never open to others, not even briefly. A folder it makes is private too.</summary>
-    public static void WritePrivate(byte[] data, string path)
-    {
-        if (OnWindows) ((WindowsFiles)Os.Files).ReplacePrivate(path, data);
-        // There a secret is a plain private file.
-        else Os.Files.StoreSecret(Path.GetDirectoryName(Path.GetFullPath(path))!, Path.GetFileName(path), Encoding.UTF8.GetString(data));
-    }
+    public static void WritePrivate(byte[] data, string path) => Os.Files.ReplacePrivate(path, data);
 }

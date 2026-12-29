@@ -9,7 +9,7 @@ public sealed class GuideTests
     {
         var swift = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "swift", "GuideContent.swift"));
         var ids = Regex.Matches(swift, """GuidePage\(tour: "([^"]+)"(?=,)""").Select(match => match.Groups[1].Value);
-        Assert.Equal(7, GuideText.Tour.Count);
+        Assert.Equal(8, GuideText.Tour.Count);
         Assert.Equal(ids, GuideText.Tour.Select(page => page.Id));
     }
 

@@ -127,6 +127,7 @@ public readonly record struct StatePaths(string Root)
     public string Alerts => Path.Combine(Root, "alerts.jsonl");
     public string AlertMemory => Path.Combine(Root, "alerts-memory.json");
     public string BackupsDir => Path.Combine(Root, "backups");
+    internal string ProfileImportLock => Path.Combine(Root, ".profiles-import.lock");
     public string WarmupState => Path.Combine(Root, "warmup.json");
     public string WarmupStarts => Path.Combine(Root, "warmup-starts.jsonl");
     public string WarmupActivity => Path.Combine(Root, "activity");

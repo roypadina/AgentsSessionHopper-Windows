@@ -10,7 +10,7 @@ namespace SessionHopper.Platform;
 internal static unsafe partial class UnixNative
 {
     internal const int SIGHUP = 1, SIGINT = 2, SIGQUIT = 3, SIGKILL = 9, SIGPIPE = 13, SIGTERM = 15;
-    internal const int EPERM = 1, ENOENT = 2, EINTR = 4, ENOTDIR = 20, EWOULDBLOCK = 35;
+    internal const int EPERM = 1, ENOENT = 2, EINTR = 4, EEXIST = 17, ENOTDIR = 20, EWOULDBLOCK = 35;
     internal const int O_WRONLY = 1, O_RDWR = 2, O_APPEND = 8, O_CREAT = 0x200, O_EXCL = 0x800, O_CLOEXEC = 0x1000000;
     internal const int LOCK_EX = 2, LOCK_NB = 4, LOCK_UN = 8;
     internal const int WNOHANG = 1, X_OK = 1, F_OK = 0, POLLIN = 1;
@@ -41,6 +41,28 @@ internal static unsafe partial class UnixNative
     [LibraryImport(C, SetLastError = true, StringMarshalling = StringMarshalling.Utf8)] internal static partial nint readlink(string path, byte* buf, nint n);
     [LibraryImport(C, SetLastError = true, StringMarshalling = StringMarshalling.Utf8)] internal static partial int access(string path, int mode);
     [LibraryImport(C, SetLastError = true, StringMarshalling = StringMarshalling.Utf8)] private static partial byte* realpath(string path, byte* resolved);
+
+    // Darwin's 64-bit-inode stat layout. Only device, mode and inode are needed.
+    [StructLayout(LayoutKind.Explicit, Size = 144)]
+    internal struct Stat
+    {
+        [FieldOffset(0)] internal uint Device;
+        [FieldOffset(4)] internal ushort Mode;
+        [FieldOffset(8)] internal ulong Inode;
+    }
+
+    [LibraryImport(C, SetLastError = true, StringMarshalling = StringMarshalling.Utf8)] internal static partial int mkdir(string path, ushort mode);
+    [LibraryImport(C, SetLastError = true, StringMarshalling = StringMarshalling.Utf8)] internal static partial int rmdir(string path);
+    [LibraryImport(C, EntryPoint = "lstat$INODE64", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int lstatIntel(string path, out Stat stat);
+    [LibraryImport(C, SetLastError = true, StringMarshalling = StringMarshalling.Utf8)] private static partial int lstat(string path, out Stat stat);
+    [LibraryImport(C, EntryPoint = "fstat$INODE64", SetLastError = true)] private static partial int fstatIntel(int fd, out Stat stat);
+    [LibraryImport(C, SetLastError = true)] private static partial int fstat(int fd, out Stat stat);
+
+    internal static int StatEntry(string path, out Stat stat) => RuntimeInformation.ProcessArchitecture == Architecture.X64
+        ? lstatIntel(path, out stat) : lstat(path, out stat);
+    internal static int StatFile(int fd, out Stat stat) => RuntimeInformation.ProcessArchitecture == Architecture.X64
+        ? fstatIntel(fd, out stat) : fstat(fd, out stat);
 
     /// <summary>The path with every link followed, or null when it does not exist.</summary>
     internal static string? RealPath(string path)

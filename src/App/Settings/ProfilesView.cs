@@ -40,7 +40,7 @@ internal static class ProfilesView
 
         var caption = new PDCaption(model.Caption).Margin(4, 0, 4, 0);
         var problem = SettingLines.ProblemText();
-        var page = new PDPane(PD.V(7, caption, list, problem));
+        var page = new PDPane(PD.V(7, caption, list, ProfileFileSheets.Actions(model.Files), problem));
         Dictionary<string, RowControls> controls = new(StringComparer.Ordinal);
 
         SettingLines.Watch(page, model, () =>

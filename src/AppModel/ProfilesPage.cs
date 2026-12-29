@@ -38,6 +38,7 @@ public sealed class ProfilesPage : SettingsPage
         ChoiceOption[] numbers = [.. Enumerable.Range(1, 10).Select(i => new ChoiceOption(i, AppWords.Whole(i), Divided: i == 1))];
         priorities = new(name => new ChoiceLine(() => "Priority", () => [new(0, $"Default ({(Config.Profile(name) is { } p ? app.DefaultPriority(p) : 1)})"), .. numbers],
             () => Config.Profile(name)?.Priority ?? 0, v => app.UpdateProfile(name, p => p.Priority = v == 0 ? null : v)) { SpokenText = () => $"Priority of {Named(name)}" });
+        Files = new(app);
         Import = new(() => $"Import {app.Discovered.Count} Found ({string.Join(", ", app.Discovered.Select(p => p.Name))})", () => "Profiles on disk that are not in the list yet",
             () => Say(app.ImportDiscovered()));
         CheckLogins = new(() => app.CheckingLogins ? "Checking…" : "Check Logins", () => "Ask Claude Code which profiles are logged in",
@@ -99,6 +100,15 @@ public sealed class ProfilesPage : SettingsPage
     public Press Import { get; }
     public bool HasFound => App.Discovered.Count > 0;
     public Press CheckLogins { get; }
+    public ProfileFilesModel Files { get; }
+
+    internal override void Opened()
+    {
+        App.WantsProfileFiles = true;
+        App.Refresh();
+    }
+
+    internal override void Closed() => App.WantsProfileFiles = false;
 
     /// <summary>The question before a profile is removed, with "Remove" and "Cancel".</summary>
     public string RemoveTitle(string profile) => $"Remove {Named(profile)} from the list?";
@@ -116,6 +126,7 @@ public sealed class ProfilesPage : SettingsPage
     {
         Import.Tell();
         CheckLogins.Tell();
+        Files.Tell();
         base.Tell();
     }
 }

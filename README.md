@@ -20,6 +20,11 @@ The first release is being prepared. AgentsSessionHopper requires Windows 11 on 
   terminals. Commands such as `claude --version` still go to Claude Code.
 - Use Claude Code hooks to track turn boundaries and limit stops. You can also
   install hooks and a status line to report usage from sessions started directly.
+- Move your Claude profile list between Windows and Mac using **Export…** and
+  **Import from File…** in **Settings → Profiles**. The file leaves out sign-ins,
+  API keys and history. Review additions first. Taking over settings and allowing
+  paid extra usage are optional. **Undo Import…** restores the previous list and
+  settings when they still match the import and no added profile has a running session.
 
 Use AgentsSessionHopper only with accounts you own. Each account keeps its own
 limits.
@@ -56,6 +61,12 @@ copy, copy the full path from **Settings → Command line**. In PowerShell put
 - `sessionhopper status` shows profiles, usage and live sessions.
 - `sessionhopper switch work --session <id>` requests a move at turn end.
 - `sessionhopper doctor` checks the setup. `sessionhopper --help` lists the commands.
+- `sessionhopper profiles export "AgentsSessionHopper profiles.json"` saves a portable list.
+  Export to `-` for the JSON on stdout. Use `--force` to replace a file.
+- `sessionhopper profiles import "AgentsSessionHopper profiles.json" --dry-run` previews the list.
+  Use `--yes` to confirm in scripts, `--settings` to take over settings, and
+  `--allow-paid` to allow the imported permission for paid extra usage.
+  `sessionhopper profiles import --undo` restores the previous settings and leaves folders and sign-ins on disk.
 
 ## Install, update and remove
 
