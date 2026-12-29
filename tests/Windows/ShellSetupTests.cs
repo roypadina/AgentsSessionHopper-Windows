@@ -306,6 +306,16 @@ public sealed class ShellSetupTests : IDisposable
     }
 
     [Fact]
+    public void AFolderWithASemicolonStaysOutOfPath()
+    {
+        var p = Places() with { Program = Path.Combine(root, "a;b", "bin", "sessionhopper.exe") };
+        var before = UserPath;
+        RegisterCommand(p);
+        Assert.True(RawValue.Same(before, UserPath));
+        Assert.False(File.Exists(p.CommandRecord));
+    }
+
+    [Fact]
     public void DiagnosticsDistinguishMissingOurCommandAndAShadowingCommand()
     {
         var p = Places();

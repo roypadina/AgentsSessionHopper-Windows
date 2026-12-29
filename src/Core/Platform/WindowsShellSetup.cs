@@ -244,6 +244,7 @@ internal static unsafe partial class WindowsShellSetup
         var seen = p.ReadPath();
         if (seen is { IsText: false }) return;
         var folder = Path.GetDirectoryName(p.Program)!;
+        if (folder.Contains(';')) return;  // it would become two entries; the full path still works
         var alreadyThere = (seen?.String ?? "").Split(';').Any(entry => IsFolder(entry, folder));
         if (alreadyThere)
         {
