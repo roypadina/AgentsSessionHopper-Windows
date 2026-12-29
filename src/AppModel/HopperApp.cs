@@ -53,7 +53,12 @@ public sealed class HopperApp
     public void StartedAgain()
     {
         // Whether Welcome was there is not known before the first look.
-        if (!Model.Loaded) openedAgain = true;
+        if (!Model.Loaded)
+        {
+            openedAgain = true;
+            // The panel says why.
+            if (Model.ReadProblem is not null) outside.Show(AppWindow.Panel);
+        }
         else if (!Welcomed()) outside.Show(AppWindow.Settings);
     }
 

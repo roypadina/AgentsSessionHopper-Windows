@@ -275,7 +275,7 @@ public sealed class PopupTests
         Assert.Equal(("Work", "Personal"), (ask.From.Name, ask.To.Name));
         Assert.Equal((88, 12), (ask.From.Percent, ask.To.Percent));
         Assert.Equal("suggested", ask.Verb);
-        Assert.Equal("~/Code/api, ~/Code/app", ask.Subject);
+        Assert.Equal(@"~\Code\api, ~\Code\app", ask.Subject);
 
         var full = Sample(AlertKind.NoRoom).Content.Flow!;
         Assert.Equal("no target", full.Verb);
@@ -305,7 +305,7 @@ public sealed class PopupTests
         Assert.Equal(["88% used", "at limit", null], new double?[] { 87.6, 100, null }.Select(p => new PopupAccount("a", "from", p).Used));
         Assert.Equal([Role.Ready, Role.Turn, Role.Fix, Role.Ready], new double?[] { 79.9, 80, 95, null }.Select(p => new PopupAccount("a", "", p).Role));
         var ask = Popups.Sample(AlertKind.UsageWarning, Now).Content;
-        Assert.Equal("~/Code/api, ~/Code/app · Work → Personal", ask.Summary);
+        Assert.Equal(@"~\Code\api, ~\Code\app · Work → Personal", ask.Summary);
         Assert.Equal("Near limit, 88 percent used: Work is near its usage limit", ask.Spoken);
         var moved = Popups.Sample(AlertKind.Switched, Now).Content;
         Assert.Equal(moved.Detail, moved.Summary);  // the title already says the move

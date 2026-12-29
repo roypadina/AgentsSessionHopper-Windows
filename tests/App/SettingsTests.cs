@@ -595,8 +595,6 @@ public sealed class SettingsTests
         Assert.Equal(a.Beta, window.Beta);
         Assert.Equal("Check for Updates…", a.Update.Title);
         Assert.Equal(a.Update.Title, window.Update.Title);
-        Assert.False(a.Update.Enabled);
-        Assert.False(window.Update.Enabled);
         Assert.Equal(w.App.Settings.General.Guide.Buttons.Single().Title, a.Guide.Title);
         Assert.Equal(a.Guide.Title, window.Guide.Title);
         Assert.Equal("Report an issue", a.ReportIssue.Title);

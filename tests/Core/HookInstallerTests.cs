@@ -18,6 +18,15 @@ public sealed class HookInstallerTests
         Assert.False(HookInstaller.IsOurs(new JsonObject { ["command"] = windows ? @"C:\example.exe" : "/example", ["args"] = new JsonArray("hook") }, "hook"));
     }
 
+    [Theory]
+    [InlineData("my-sessionhopper-tools statusline", false)]
+    [InlineData("/opt/sessionhopper-extras/bar statusline", false)]
+    [InlineData("sessionhopper statusline", true)]
+    [InlineData(@"& 'C:\Sample Tools\sessionhopper.exe' statusline --profile work", true)]
+    [InlineData("'/Sample Tools/sessionhopper' statusline --profile work", true)]
+    public void OnlyTheWholeNameIsOurs(string command, bool ours) =>
+        Assert.Equal(ours, HookInstaller.IsOurs(new JsonObject { ["command"] = command }, "statusline"));
+
     [Fact]
     public void TestStatusLineUsesTheClaudeShell()
     {

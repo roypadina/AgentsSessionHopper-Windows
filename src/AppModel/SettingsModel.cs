@@ -190,14 +190,14 @@ public sealed class GeneralPage : SettingsPage
             new(null, (string?)null, OpenAtSignIn, Notifications),
             new("Idle Guard", "Wakes a session that sits idle with unfinished work. The agent ends it with `sessionhopper guard done`. Turning it off and the idle time apply at once, turning it on from a session's next start or move; each check is one turn.",
                 IdleGuard, IdleMinutes),
-            new(AppWords.TrayTitle, "\"In use\" means a session runs on it now. The icon has room for one number: the profiles one by one are in its tip, for each profile in use or the ones you choose. Give a profile a short label in Profiles to choose its name there.",
+            new(AppWords.TrayTitle, "\"In use\" means a session runs on it now. The icon has room for one number. Point at it to see the profiles one by one. Give a profile a short label in Profiles to choose its name there.",
                 () => [TrayUsage, .. app.Settings.TrayMode == TrayMode.Chosen ? Config.Profiles.Select(p => picked[p.Name]) : []]),
             new("Keyboard Shortcut", (string?)null, Shortcut),
             new("API-Key Spend", $"Every 15 minutes, on the profile's row in the {Words.MenuBarWindow}. OpenRouter: today and this month (UTC), read with the profile's own key. Anthropic API: the last 30 days, actual cost up to yesterday 00:00 UTC plus an estimate for yesterday and today from token counts; this needs an Admin key of the key's organization (Claude Console → Settings → Admin keys), kept in the {Words.Keychain} and sent only to api.anthropic.com.",
                 SpendLines),
+            new("Guide", (string?)null, Guide),
             new("Setup", "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off below) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
                 Setup),
-            new("Guide", (string?)null, Guide),
         ];
     }
 

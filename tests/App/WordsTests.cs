@@ -16,7 +16,7 @@ public sealed class WordsTests
         // The number is in the icon, not beside it.
         "By default, the icon shows the highest usage among active profiles. Click it for profiles, live sessions and any move waiting for you. Right-click for Settings.",
         "Usage in the icon",
-        "\"In use\" means a session runs on it now. The icon has room for one number: the profiles one by one are in its tip, for each profile in use or the ones you choose. Give a profile a short label in Profiles to choose its name there.",
+        "\"In use\" means a session runs on it now. The icon has room for one number. Point at it to see the profiles one by one. Give a profile a short label in Profiles to choose its name there.",
         // Windows' settings, windows and keys.
         "Allow in Startup Apps…", "Open Windows Settings", "Close this window (Enter)", "Close and check the login (Enter)", "Add the profile (Enter)",
         "Make the profile's folder (Enter)", "Save the name (Enter)", "Open it in the browser",
@@ -100,7 +100,7 @@ public sealed class WordsTests
     /// <summary>Names of the sample, and words that come from the engine or are made of a stored value.</summary>
     private static readonly HashSet<string> Data = ["personal", "Personal", "work", "spare", "openrouter", HopperInfo.Disclaimer, .. Enum.GetNames<AlertStyle>(), .. Enum.GetValues<AlertKind>().Select(k => k.Label)];
 
-    private static bool IsData(string t) => Data.Contains(t) || t.Contains("~/", StringComparison.Ordinal) || t.Contains(@"C:\", StringComparison.Ordinal)
+    private static bool IsData(string t) => Data.Contains(t) || t.Contains("~/", StringComparison.Ordinal) || t.Contains(@"~\", StringComparison.Ordinal) || t.Contains(@"C:\", StringComparison.Ordinal)
         || Regex.IsMatch(t, @"\A[\d:.,%$ ]+(min|h)?\z") || t.Contains("example.com", StringComparison.Ordinal)
         || t.Contains("hopper-app-", StringComparison.Ordinal) || t.StartsWith("reset at", StringComparison.Ordinal)
         // "3. spare", and "work (88%)", "work · 5h 88%" with the values of the sample.

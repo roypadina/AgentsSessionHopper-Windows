@@ -198,7 +198,8 @@ internal sealed class KitParts : IDisposable
 
     private void SendUsage()
     {
-        if (Usage.HasEndpoint) _ = Usage.SendIfDueAsync(DateTimeOffset.UtcNow, store.Date(InstalledKey));
+        // Not before the settings are read: they would be reported as the defaults.
+        if (app.Model.Loaded && Usage.HasEndpoint) _ = Usage.SendIfDueAsync(DateTimeOffset.UtcNow, store.Date(InstalledKey));
     }
 
     internal static MenuEntry Entry(PDMenuEntry e) =>

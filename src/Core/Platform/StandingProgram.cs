@@ -24,7 +24,7 @@ internal static class StandingProgram
         // A copy, not a second name of the same file: the next update could not clear away its old folder while a session runs from it.
         if (changed) WindowsShellSetup.Swap(program, next => File.Copy(shipped, next));
         // Only when the user has turned something on that needs them.
-        if (Directory.Exists(Path.GetDirectoryName(WindowsShellSetup.ShimPath(program)))) changed |= WindowsShellSetup.PlaceShims(program);
+        if (IsOwnFolder(Path.GetDirectoryName(WindowsShellSetup.ShimPath(program))!)) changed |= WindowsShellSetup.PlaceShims(program);
         return changed;
     }
 
@@ -41,13 +41,17 @@ internal static class StandingProgram
         using var held = Os.Files.Lock(LockFile(paths.Root));
         string shims = Path.GetDirectoryName(WindowsShellSetup.ShimPath(program))!;
         var all = true;
-        foreach (var name in new[] { WindowsShellSetup.ShimPath(program), WindowsShellSetup.CommandPath(program), program })
+        string[] names = IsOwnFolder(shims) ? [WindowsShellSetup.ShimPath(program), WindowsShellSetup.CommandPath(program), program] : [program];
+        foreach (var name in names)
             foreach (var file in WindowsShellSetup.Leftovers(name).Prepend(name).ToList())
                 all &= FileIO.Try(() => Os.Files.Remove(file));
         foreach (var dir in new[] { shims, folder })
-            if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            if (IsOwnFolder(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
         return all;
     }
+
+    /// <summary>There, and not a link to a folder of somebody else, where <c>claude.exe</c> would be theirs.</summary>
+    private static bool IsOwnFolder(string dir) => new DirectoryInfo(dir) is { Exists: true, LinkTarget: null };
 
     internal static string LockFile(string stateDir) => Path.Combine(stateDir, ".shell-setup.lock");
 }

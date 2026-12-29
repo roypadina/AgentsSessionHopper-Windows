@@ -67,9 +67,9 @@ public interface IOutside
     // MARK: The shared kit's windows. Without it (tests, pictures) the entries are there, and reports go to GitHub.
 
     /// <summary>What the menus offer for updates: to look for one, or to install the one that was found.</summary>
-    MenuEntry UpdateEntry => new("Check for Updates…", Enabled: false);
+    MenuEntry UpdateEntry => new("Check for Updates…", () => { });
     /// <summary>The guide, and What's New once there is any.</summary>
-    IReadOnlyList<MenuEntry> GuideEntries => [new($"{AppWords.App} Guide")];
+    IReadOnlyList<MenuEntry> GuideEntries => [new($"{AppWords.App} Guide", () => { })];
     /// <summary>The answers of the card that shows now, for people without a mouse. Else empty.</summary>
     IReadOnlyList<MenuEntry> CardEntries => [];
     void ReportBug() => OpenLink(HopperInfo.Repo + "/issues");

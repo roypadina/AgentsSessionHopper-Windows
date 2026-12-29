@@ -1,9 +1,10 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using SessionHopper.Platform;
 
 namespace SessionHopper;
 
-public static class HookInstaller
+public static partial class HookInstaller
 {
     internal static string SettingsURL(Profile profile) => Os.Files.Resolve(Path.Combine(profile.Dir, "settings.json"));
 
@@ -144,9 +145,12 @@ public static class HookInstaller
             var exe = Path.GetFileNameWithoutExtension(command.Replace('\\', '/'));
             if (exe.Equals("sessionhopper", StringComparison.OrdinalIgnoreCase)) return true;
         }
-        return command.Contains("sessionhopper", StringComparison.Ordinal)
-            && command.Contains(" " + kind, StringComparison.Ordinal);
+        return Ours().Match(command) is { Success: true } match && match.Groups[1].Value == kind;
     }
+
+    /// <summary>Our program by its whole name, then what it is asked for: a tool of the user's with a longer name is not ours.</summary>
+    [GeneratedRegex(@"(?:^|[\\/'""\s])sessionhopper(?:\.exe)?['""]?\s+(hook|statusline)(?=\s|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex Ours();
 
     internal static string WindowsStatusLineCommand(string selfPath, string profile, string shell)
     {

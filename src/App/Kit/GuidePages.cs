@@ -39,10 +39,11 @@ internal static class GuidePages
             "sessions" => Sessions(),
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown guide page"),
         };
-        var frame = new Border
+        // Drawn at its real size, then made smaller as a whole: nothing in it is cut.
+        var frame = new Viewbox
         {
-            Child = art, IsHitTestVisible = false, Focusable = false,
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Child = art, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(18, 14, 18, 14),
+            IsHitTestVisible = false, Focusable = false,
         };
         TextElement.SetFontFamily(frame, PDFont.TextFamily);
         TextElement.SetFontSize(frame, PDFont.Body.Size);
@@ -60,13 +61,13 @@ internal static class GuidePages
         // Set the tooltip beside the icon so its words are visible without pointing.
         var tip = Box(Text(app.Tray.Tip.Replace(" · ", "\n", StringComparison.Ordinal), PDFont.Small, wrap: true),
             PDColor.Window, PDRadius.Card, 7, 6, PDColor.Stroke);
-        return H(6, Panel(app, width: 366), new Border
+        return H(14, Panel(app), new Border
         {
             Width = 134, Child = V(6, icon, tip), VerticalAlignment = VerticalAlignment.Center,
         });
     }
 
-    private static FrameworkElement Panel(HopperApp app, double width = PanelModel.Width)
+    private static FrameworkElement Panel(HopperApp app)
     {
         var panel = (DockPanel)PanelView.Make(app.Panel);
         // The art has room for every row, so it needs less space around them and no scrolling.
@@ -74,7 +75,7 @@ internal static class GuidePages
         ((FrameworkElement)scroll.Content).Margin = new Thickness(10, 2, 10, 2);
         scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         var face = Box(panel, PDColor.Window, PDRadius.Card, stroke: PDColor.Stroke);
-        face.Width = width;
+        face.Width = PanelModel.Width;
         return face;
     }
 
@@ -114,28 +115,22 @@ internal static class GuidePages
         var app = GuideSamples.Make();
         var snapshot = app.Model.Snapshot;
         var now = snapshot.Now;
-        FrameworkElement Sample(AlertKind kind, string label, string title, string detail, double width, string profile = "work", string? to = null)
+        FrameworkElement Row(AlertKind kind, string cases, string title, string detail, string profile = "work", string? to = null)
         {
             var item = Popups.Item(new AlertRecord(Popups.Raw(kind), profile, title, detail, to),
                 null, now, snapshot.Config, Popups.UsageOf(snapshot));
-            var style = kind.DefaultStyle;
-            var view = PopupView.Make(new(item.Key, style, item.Content, item.PinnedOpen));
-            if (view is Grid inset && inset.Children[0] is Border card)
-            {
-                // The inset is for the transparent window around the card.
-                inset.Children.Remove(card);
-                card.Margin = new Thickness(0);
-                card.Effect = null;
-                view = card;
-            }
-            view.Width = width;
-            return V(4, Text(label, PDFont.SmallStrong), view);
+            var view = PopupView.Make(new(item.Key, kind.DefaultStyle, item.Content, item.PinnedOpen));
+            view.HorizontalAlignment = HorizontalAlignment.Left;
+            var words = V(2, Text(cases, PDFont.Title, wrap: true), Text(kind.DefaultStyle.ToString(), PDFont.Meta, PDColor.SecondaryInk));
+            words.Width = 170;
+            words.VerticalAlignment = VerticalAlignment.Center;
+            return H(12, words, view);
         }
 
-        var handoff = Sample(AlertKind.Switched, "Handoff", "Work → Team", "The session continues on Team.", 230, to: "team");
-        var island = Sample(AlertKind.Warmup, "Island · Warm-up", "Personal", "Its 5-hour window started.", 268, profile: "personal");
-        var capsule = Sample(AlertKind.Paid, "Capsule · Paid usage", "Work", "The session now uses paid extra usage.", 268);
-        return H(8, handoff, new Border { Child = V(12, island, capsule), VerticalAlignment = VerticalAlignment.Center });
+        return V(0,
+            Row(AlertKind.Switched, "Moves, warnings, limits, no room", "Work → Team", "The session continues on Team.", to: "team"),
+            Row(AlertKind.Warmup, "Warm-up", "Warm-up: Personal", "Its 5-hour window started.", profile: "personal"),
+            Row(AlertKind.Paid, "Paid usage", "Work → OpenRouter (pay per use)", "The session now runs on OpenRouter, billed per token."));
     }
 
     private static FrameworkElement ExtraUsage()
@@ -170,7 +165,7 @@ internal static class GuidePages
         var rows = menu.Select((item, index) => item.IsSeparator
             ? (UIElement)new Border { Height = 1 }.Color(Border.BackgroundProperty, PDColor.Stroke).Margin(4, 2)
             : Box(Fill(Text(item.Title, PDFont.Small), right: item.Items is null ? null : Text("›", PDFont.Small).Margin(12, 0)),
-                index == selected ? PDColor.Track : PDColor.Surface, PDRadius.Quote, 8, 3));
+                index == selected ? PDColor.AccentPale : PDColor.Surface, PDRadius.Quote, 8, 3));
         var face = Box(V(0, [.. rows]), PDColor.Surface, PDRadius.Card, 4, 4, PDColor.Stroke);
         face.VerticalAlignment = VerticalAlignment.Top;
         return face;

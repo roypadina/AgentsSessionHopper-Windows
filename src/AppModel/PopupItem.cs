@@ -176,7 +176,7 @@ internal static class Popups
     internal static SuggestionGroup SampleGroup(string from = "Work", string? to = "Personal", double percent = 88, string reason = "threshold",
         string? detail = null, params string[] folders)
     {
-        if (folders.Length == 0) folders = ["~/Code/app", "~/Code/api"];
+        if (folders.Length == 0) folders = [@"~\Code\app", @"~\Code\api"];
         return new(new Suggestion(from, to, percent, reason, detail),
             [.. folders.Select((cwd, i) => new LiveSession(new SessionRecord($"s{i}", from, cwd), busy: i == 0))]);
     }

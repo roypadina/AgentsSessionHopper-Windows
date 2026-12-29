@@ -40,6 +40,17 @@ public sealed class CardMomentsTests
         Assert.Equal(default, counter.Update(Snapshot(Now + 200, live, switched)));
     }
 
+    [Fact]
+    public void ARetryThatWorkedDoesNotHideTroubleInAnotherSession()
+    {
+        var counter = new HopCounter(_ => true);
+        _ = counter.Update(Snapshot(Now, Live()));
+        var stalled = Event("stalled", 1);
+        var retry = Event("run", 2, to: "plan");
+        (retry.From, retry.Session) = ("work", "another");
+        Assert.True(counter.Update(Snapshot(Now + 3, Live(), stalled, retry)).Trouble);
+    }
+
     [Theory]
     [InlineData("plan", "fallback", false, 1, 0)]
     [InlineData("api", "limit", false, 1, 0)]

@@ -83,6 +83,21 @@ public sealed class StandingProgramTests : IDisposable
         Assert.False(Directory.Exists(Bin));
     }
 
+    /// <summary>Somebody made our folder a link to their tools: the <c>claude.exe</c> there is theirs.</summary>
+    [Fact]
+    public void AFolderThatIsALinkIsLeftAlone()
+    {
+        StandingProgram.Place(Shipped("one"), State);
+        var tools = Directory.CreateDirectory(Path.Combine(root, "tools")).FullName;
+        File.WriteAllText(Path.Combine(tools, "claude.exe"), "theirs");
+        try { Directory.CreateSymbolicLink(Path.Combine(Bin, "shim"), tools); }
+        catch (Exception e) when (OperatingSystem.IsWindows() && e is IOException or UnauthorizedAccessException) { Assert.Skip("links need a right here"); }
+        StandingProgram.Place(Shipped("second"), State);
+        StandingProgram.Remove(new StatePaths(State));
+        Assert.Equal("theirs", File.ReadAllText(Path.Combine(tools, "claude.exe")));
+        Assert.Equal(["claude.exe"], Directory.GetFiles(tools).Select(Path.GetFileName));
+    }
+
     /// <summary>Its hooks start the program at every turn, so for an open session all of it stays.</summary>
     [Fact]
     public void AnOpenSessionKeepsIt()

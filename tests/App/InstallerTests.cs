@@ -18,7 +18,8 @@ public sealed class InstallerTests
         Assert.Equal("AgentsSessionHopper.exe", Define("AppExe"));
         Assert.Equal("agentssessionhopper-windows", Define("AppSlug"));
         Assert.Equal(@"{localappdata}\AgentsSessionHopper", Define("DataDir"));
-        Assert.Equal("config.json;app.json", Define("SettingsFiles"));
+        // config.json is not in it: the command line and sessions change it too, also while the setup watches the new version.
+        Assert.Equal("app.json", Define("SettingsFiles"));
         Assert.Equal("AgentsSessionHopper", Define("OldUninstallKey"));
         Assert.Equal(HopperInfo.Repo, Define("RepoUrl"));
         Assert.Contains($"""["{Define("AppSlug")}"] = "{Define("AppId")}_is1" """.TrimEnd(), apps, StringComparison.Ordinal);

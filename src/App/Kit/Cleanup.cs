@@ -42,8 +42,10 @@ internal static class Cleanup
         var report = Path.Combine(env.Paths.Root, Report);
         FileIO.Remove(report);
         // First what can fail for a reason the user has to solve. Only the program can put it back, so then everything stays.
-        if (SessionHopper.Setup.RemoveTraces(env, _ => { }, problems.Add))
+        if (SessionHopper.Setup.RemoveTraces(env, _ => { }, problems.Add, keepProgram: true))
         {
+            // A list that cannot be read is worth a word, but keeps nobody from uninstalling.
+            problems.Clear();
             // An open session runs from it, and its hooks start it at every turn: then it stays until the next sign-in.
             Attempt("the program for terminals", () => { if (!StandingProgram.Remove(env.Paths)) ClearLater(StandingProgram.At(env.Paths.Root)); });
             // An entry for a copy in another folder is that copy's.

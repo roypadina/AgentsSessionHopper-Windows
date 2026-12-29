@@ -6,6 +6,6 @@
 #define Publisher "Roy Padina"
 #define RepoUrl "https://github.com/roypadina/AgentsSessionHopper-Windows"
 #define DataDir "{localappdata}\AgentsSessionHopper"
-#define SettingsFiles "config.json;app.json"
+#define SettingsFiles "app.json"
 #define OldUninstallKey "AgentsSessionHopper"
 #include "external\PadinaDesignSystem\windows\Setup\padina.iss"

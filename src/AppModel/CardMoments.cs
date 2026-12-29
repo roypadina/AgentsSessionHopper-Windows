@@ -16,7 +16,8 @@ internal sealed class HopCounter(Func<int, bool> childAlive)
         var fresh = seen is null ? [] : s.Events.FindAll(e => !seen.Contains(e.Id));
         (seen ??= new(StringComparer.Ordinal)).UnionWith(s.Events.Select(e => e.Id));
         int hops = 0, arms = 0, warmups = 0;
-        bool trouble = false, paidExtra = false;
+        var troubled = new HashSet<string>(StringComparer.Ordinal);
+        var paidExtra = false;
 
         bool Paid(HopperEvent e) => (e.To is { } to && s.Config.Profile(to)?.IsGateway == true) || onExtra.Contains(e.Session ?? "");
 
@@ -31,11 +32,11 @@ internal sealed class HopCounter(Func<int, bool> childAlive)
                     break;
                 case "run" when e.Trigger == "error":
                 case "park" or "limit" or "stalled" or "relaunch_failed" or "guard_giveup" or "memory":
-                    trouble = true;
+                    troubled.Add(e.Session ?? "");
                     break;
                 case "run" when e.From is not null:
                     hops++;
-                    trouble = false;  // this retry worked after a limit stop
+                    troubled.Remove(e.Session ?? "");  // this retry worked after a limit stop
                     if (!Paid(e)) arms++;
                     break;
                 case "warmup" when e.Detail?.StartsWith("started the window", StringComparison.Ordinal) == true:
@@ -61,7 +62,7 @@ internal sealed class HopCounter(Func<int, bool> childAlive)
             }
             return true;
         });
-        return new(hops, arms, trouble, paidExtra, warmups);
+        return new(hops, arms, troubled.Count > 0, paidExtra, warmups);
     }
 }
 

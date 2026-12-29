@@ -162,6 +162,8 @@ internal static unsafe partial class WindowsShellSetup
     internal static void Tidy(string at)
     {
         if (!File.Exists(at) && Left(at, "old").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() is { } last) FileIO.Try(() => Os.Files.Take(last, at));
+        // It could not be brought back now: then what is left is all there is.
+        if (!File.Exists(at)) return;
         foreach (var left in Leftovers(at)) FileIO.Remove(left);
     }
 
@@ -502,13 +504,15 @@ internal static unsafe partial class WindowsShellSetup
 
     // MARK: Off
 
-    internal static List<string> Remove(ShellPlaces p)
+    /// <param name="keepProgram">Our two programs stay: for the uninstaller, which takes them away itself, or later when a session runs from them.</param>
+    internal static List<string> Remove(ShellPlaces p, bool keepProgram = false)
     {
         if (p.Refused is { } why) throw new HopperException(why);
         using var held = Os.Files.Lock(Path.Combine(p.StateDir, ".shell-setup.lock"));
         var record = ReadRecord(p);
         if (record is null && !HasTraces(p)) return ["Nothing to remove: the setup is not on."];
-        var (said, left) = Undo(p, record ?? Traces(p));
+        var changes = record ?? Traces(p);
+        var (said, left) = Undo(p, keepProgram ? changes with { Shims = [] } : changes);
         if (left is not null) throw new HopperException(left);
         return record is not null ? said : ["The note of how it was before is gone, so only what is ours was taken out: the folder in your PATH and the marked lines."];
     }

@@ -13,7 +13,7 @@ public sealed class SampleWorld : IDisposable
     {
         Outside = new FakeOutside { Now = now };
         // A path that is not there: no test ever starts the claude of this computer.
-        Env = new HopperEnvironment(Path.Combine(root, "home"), Path.Combine(root, "state"), @"C:\Program Files\AgentsSessionHopper\sessionhopper.exe",
+        Env = new HopperEnvironment(Path.Combine(root, "home"), Path.Combine(root, "state"), @"C:\Users\me\AppData\Local\AgentsSessionHopper\bin\sessionhopper.exe",
             claudeBin: Path.Combine(root, "no-claude"));
         Directory.CreateDirectory(Env.Home);
         App = new HopperApp(Env, Outside, new FakeUi(), Engine);
@@ -162,8 +162,8 @@ public static class Samples
     public static ShellPlan Shell(bool on = false) => new(on,
         on ? [] :
         [
-            @"Makes C:\Program Files\AgentsSessionHopper\shim\claude.exe. It is AgentsSessionHopper itself under the name claude.",
-            @"Puts the folder C:\Program Files\AgentsSessionHopper\shim first in your own PATH. The PATH of the whole PC stays as it is.",
+            @"Makes C:\Users\me\AppData\Local\AgentsSessionHopper\bin\shim\claude.exe. It is AgentsSessionHopper itself under the name claude.",
+            @"Puts the folder C:\Users\me\AppData\Local\AgentsSessionHopper\bin\shim first in your own PATH. The PATH of the whole PC stays as it is.",
         ],
         [
             new("Command Prompt", on ? "AgentsSessionHopper" : @"C:\Users\me\.local\bin\claude.exe", "AgentsSessionHopper", true,

@@ -184,6 +184,22 @@ public sealed class CliTextTests : IDisposable
         Assert.Contains("StopFailure hook removed", stdout);
     }
 
+    /// <summary>Two profiles in one folder, set up under the second name: that one knows the user's own status line.</summary>
+    [Fact(Skip = NeedsMac, SkipUnless = nameof(HasMacPlatform))]
+    public void UninstallGivesTheStatusLineBackInASharedFolder()
+    {
+        AddProfiles("plan");
+        var config = HopperConfig.Load(Paths);
+        var dir = config.Profiles.Single().Dir;
+        config.Profiles.Add(new("other", dir, true));
+        config.Save(Paths);
+        var settings = Path.Combine(dir, "settings.json");
+        File.WriteAllText(settings, """{"statusLine":{"type":"command","command":"mine"}}""");
+        Assert.Equal(0, Run(["install-hooks", "--profile", "other"]).Code);
+        Assert.Equal(0, Run(["__uninstall"]).Code);
+        Assert.Contains("\"mine\"", File.ReadAllText(settings));
+    }
+
     [Fact(Skip = NeedsMac, SkipUnless = nameof(HasMacPlatform))]
     public void AFolderWithASeparatorAtTheEndIsTheSameFolder()
     {

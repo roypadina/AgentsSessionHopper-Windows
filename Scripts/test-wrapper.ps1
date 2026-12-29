@@ -123,8 +123,6 @@ function Mark-Phase([string]$Name) { [IO.File]::WriteAllText("$phases/$Name", ''
 foreach ($version in $versionA, $versionB, $versionC) {
     $program = Join-Path $Out "publish-$version"
     & "$root/publish.ps1" -Version $version -Out $program
-    # Missing sidecar makes the real app return an error during its watched start.
-    if ($version -eq $versionC) { Remove-Item -LiteralPath "$program/sessionhopper.exe" }
     & "$kit/build-setup.ps1" -Script "$root/setup.iss" -Source $program -Out "$Out/$version"
 }
 
@@ -158,6 +156,7 @@ $oldKind = if ($hadPath) { $key.GetValueKind('Path') }
 $runnerPath = $env:PATH
 $bench = $null
 $probe = $null
+$crash = $null
 try {
     $key.SetValue('Path', "$fake;$oldPath", [Microsoft.Win32.RegistryValueKind]::ExpandString)
     $env:PATH = "$fake;$runnerPath"
@@ -185,16 +184,17 @@ try {
         -WorkingDirectory $Out -PassThru -RedirectStandardOutput "$logs/sessions.log" -RedirectStandardError "$logs/sessions-error.log"
     Wait-Phase 'sessions-ready'
 
-    Write-Host 'Update to B while both names are called from a new cmd in a loop.'
-    $probe = Start-Job -ArgumentList $Out, $phases, $cmd, (New-Path), ${function:Invoke-CommandLine}.ToString(), $versionA, $versionB, $fakeVersion -ScriptBlock {
-        param($Out, $phases, $cmd, $path, $invoke, $a, $b, $fakeVersion)
+    Write-Host 'Update to B and back from C while both names are called from a new cmd in a loop.'
+    $probe = Start-Job -ArgumentList $Out, $phases, $cmd, (New-Path), ${function:Invoke-CommandLine}.ToString(), "$shim\claude.exe", $fakeVersion -ScriptBlock {
+        param($Out, $phases, $cmd, $path, $invoke, $first, $fakeVersion)
         $ErrorActionPreference = 'Stop'
         $call = [scriptblock]::Create($invoke)
-        $deadline = [DateTime]::UtcNow.AddSeconds(95)
+        $deadline = [DateTime]::UtcNow.AddSeconds(240)
         $count = 0
         do {
-            $output = & $call $cmd @('/d', '/c', 'claude --version && sessionhopper --version') $path
-            if ($output -cnotmatch ('\A' + [regex]::Escape($fakeVersion) + '\r?\nsessionhopper (' + [regex]::Escape($a) + '|' + [regex]::Escape($b) + ')\z')) {
+            # Without the wrapper cmd would find the other claude, which says the same: so ask where it is too.
+            $output = & $call $cmd @('/d', '/c', 'where claude && claude --version && sessionhopper --version') $path
+            if ($output -notmatch ('\A' + [regex]::Escape($first) + '\r?\n(.+\r?\n)*' + [regex]::Escape($fakeVersion) + '\r?\nsessionhopper 1\.0\.[012]\z')) {
                 throw "Unexpected probe output: $output"
             }
             if (++$count -eq 1) { [IO.File]::WriteAllText("$phases/probing", '') }
@@ -208,19 +208,34 @@ try {
         Test-Path -LiteralPath "$phases/probing"
     } 20
     Assert-That ((Invoke-Update $versionB 'update-B') -eq 0) 'Update failed.'
-    Mark-Phase 'stop-probing'
-    Assert-That ($null -ne (Wait-Job $probe -Timeout 25)) 'The PATH probe did not stop.'
-    Receive-Job $probe
-    Assert-That ($probe.State -eq 'Completed') 'A PATH probe failed.'
     Check-Version $versionB
     Mark-Phase 'updated'
     Wait-Phase 'moved'
 
-    Write-Host 'Reject C at startup and restore B.'
+    Write-Host 'C ends with an error after it has brought its command line into place: B comes back, with its own.'
+    $crash = Start-Job -ArgumentList $bin, $exe, (Get-FileHash -LiteralPath "$Out/publish-$versionC/sessionhopper.exe").Hash -ScriptBlock {
+        param($bin, $exe, $hash)
+        $deadline = [DateTime]::UtcNow.AddSeconds(120)
+        while ((Get-FileHash -LiteralPath $bin -ErrorAction SilentlyContinue).Hash -cne $hash) {
+            if ([DateTime]::UtcNow -ge $deadline) { throw 'C never brought its command line into place.' }
+            Start-Sleep -Milliseconds 100
+        }
+        Get-Process AgentsSessionHopper | Where-Object { $_.Path -ieq $exe } | Stop-Process -Force
+        'C was ended after its command line was in place.'
+    }
     $result = Invoke-Update $versionC 'rollback-C'
+    Assert-That ($null -ne (Wait-Job $crash -Timeout 10)) 'C was not ended.'
+    Receive-Job $crash
     Assert-That ($result -ne 0) 'Broken setup succeeded.'
-    Assert-That ((Get-Content -LiteralPath "$logs/rollback-C.log" -Raw) -match 'Program ended with exit code 1\.') 'C did not reach the watched startup failure.'
+    Assert-That ((Get-Content -LiteralPath "$logs/rollback-C.log" -Raw) -match 'Program ended with exit code') 'C did not reach the watched startup failure.'
+    # B starts again and puts its own command line back.
+    $hashB = (Get-FileHash -LiteralPath "$Out/publish-$versionB/sessionhopper.exe").Hash
+    Wait-Until 'B did not bring its command line back.' { (Get-FileHash -LiteralPath "$shim\claude.exe").Hash -ceq $hashB -and (Get-FileHash -LiteralPath $bin).Hash -ceq $hashB } 30
     Check-Version $versionB
+    Mark-Phase 'stop-probing'
+    Assert-That ($null -ne (Wait-Job $probe -Timeout 25)) 'The PATH probe did not stop.'
+    Receive-Job $probe
+    Assert-That ($probe.State -eq 'Completed') 'A PATH probe failed.'
     Mark-Phase 'rolled-back'
     Wait-Phase 'rollback-checked'
 
@@ -243,7 +258,7 @@ try {
     Assert-That ($bench.WaitForExit(20000) -and $bench.ExitCode -eq 0) 'The session test failed. See sessions.log.'
     Write-Host 'Setup and both sessions passed.'
 } finally {
-    if ($probe) { Remove-Job $probe -Force }
+    foreach ($job in $probe, $crash) { if ($job) { Remove-Job $job -Force } }
     if ($bench -and -not $bench.HasExited) { $bench.Kill($true) }
     if ($hadPath) { $key.SetValue('Path', $oldPath, $oldKind) } else { $key.DeleteValue('Path', $false) }
     $key.Dispose()
