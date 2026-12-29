@@ -10,7 +10,7 @@ $log = Join-Path $Out 'server.log'
 foreach ($name in @(Get-ChildItem Env: | Where-Object Name -Match '^(ANTHROPIC_|CLAUDE)' | ForEach-Object Name)) { Remove-Item -LiteralPath "Env:$name" }
 $env:DISABLE_UPDATES = '1'
 function Folder([string]$name) { [IO.Directory]::CreateDirectory((Join-Path $Out $name)).FullName }
-function Run([string]$config, [string]$store, [string[]]$arguments, [hashtable]$more = @{}, [switch]$SignIn) {
+function Run([string]$config, [string]$store, [string[]]$arguments, [hashtable]$more = @{}) {
     $start = [Diagnostics.ProcessStartInfo]::new($Claude)
     foreach ($a in $arguments) { $start.ArgumentList.Add($a) }
     $start.WorkingDirectory = Folder 'work'
@@ -20,17 +20,10 @@ function Run([string]$config, [string]$store, [string[]]$arguments, [hashtable]$
     $start.RedirectStandardInput = $start.RedirectStandardOutput = $start.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($start)
     $err = $p.StandardError.ReadToEndAsync()
-    $text = [Text.StringBuilder]::new()
-    if ($SignIn) {
-        # It prints the address; following it leads back to the program itself.
-        while ($null -ne ($line = $p.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(60)).GetAwaiter().GetResult())) {
-            [void]$text.AppendLine($line)
-            if ($line -match 'http://127\.0\.0\.1:\d+/authorize\S+') { [void](Invoke-WebRequest -Uri $Matches[0] -MaximumRedirection 5); break }
-        }
-    } else { $p.StandardInput.Close() }
+    $p.StandardInput.Close()
     $rest = $p.StandardOutput.ReadToEndAsync()
     if (-not $p.WaitForExit(90000)) { $p.Kill($true); "TIMEOUT $arguments" }
-    "exit $($p.ExitCode): $text$($rest.Result)$($err.Result)".Trim()
+    "exit $($p.ExitCode): $($rest.Result)$($err.Result)".Trim()
 }
 function Show([string]$title) {
     "--- $title"
@@ -65,11 +58,17 @@ try {
     foreach ($config in $a, $c) { Run $config $b @('mcp', 'add', '--scope', 'user', '--transport', 'http', 'fake', "http://127.0.0.1:$port/mcp") $token }
     "A before:  $(Run $a $b @('mcp', 'list') $token)"
     Show 'before the sign-in'
-    "sign-in on A, store B:  $(Run $a $b @('mcp', 'login', '--no-browser', 'fake') $token -SignIn)"
-    Show 'after the sign-in'
+    # Signing in needs a person at a terminal, so the sign-in is put there as Claude Code writes one. The first is over: it has to be renewed.
+    $file = "$b/.credentials.json"
+    $o = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
+    $entry = $o.mcpOAuth[@($o.mcpOAuth.Keys)[0]]
+    $entry.accessToken = 'old'; $entry.refreshToken = 'fake-refresh-0'; $entry.expiresAt = 1000; $entry.clientId = 'fake-client'
+    [IO.File]::WriteAllText($file, ($o | ConvertTo-Json -Depth 9))
     "A, store B:             $(Run $a $b @('mcp', 'list') $token)"
     "C, store B:             $(Run $c $b @('mcp', 'list') $token)"
     "C, its own store:       $(Run $c '' @('mcp', 'list') $token)"
+    $o = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json -AsHashtable
+    "store B now holds:      $($o.mcpOAuth[@($o.mcpOAuth.Keys)[0]].accessToken)"
     Show 'after the lists'
     foreach ($f in Get-ChildItem -LiteralPath $b -Force -File) { "rights $($f.Name): $((Get-Acl -LiteralPath $f.FullName).Access | ForEach-Object { "$($_.IdentityReference)=$($_.FileSystemRights)" })" }
     "sign-out on C, store B: $(Run $c $b @('mcp', 'logout', 'fake') $token)"

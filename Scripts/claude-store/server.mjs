@@ -18,13 +18,6 @@ createServer(async (req, res) => {
     response_types_supported: ['code'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'] });
   if (url.pathname === '/register') return json(201, { ...JSON.parse(body), client_id: 'fake-client' });
-  if (url.pathname === '/authorize') {
-    const back = new URL(url.searchParams.get('redirect_uri'));
-    back.searchParams.set('code', 'fake-code');
-    if (url.searchParams.has('state')) back.searchParams.set('state', url.searchParams.get('state'));
-    res.writeHead(302, { location: back.href });
-    return res.end();
-  }
   if (url.pathname === '/token') {
     count += 1;
     note(`token ${new URLSearchParams(body).get('grant_type')} -> fake-access-${count}`);
