@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using PadinaDesign;
@@ -28,6 +29,7 @@ internal static class ContactPictures
     [
         new("form-bug", () => Form(FeedbackKind.Bug), 540, Title: AppWords.App + " Feedback"),
         new("form-feature", () => Form(FeedbackKind.Feature), 540, Title: AppWords.App + " Feedback"),
+        new("form-draft", KeptDraft, 540, Title: AppWords.App + " Feedback"),
         new("feedback-card", () => Card("Feedback", Built, (Action<FeedbackAnswer>)(_ => { }), 2), 390),
         new("support-card", () => Card("Support", Built, KitParts.Receipt(24, 7, 2, Now.AddDays(-24), Now),
             (Action<SupportAnswer>)(_ => { }), Now), 390),
@@ -38,7 +40,28 @@ internal static class ContactPictures
     {
         var form = new ReportWindow(Built, 1, () => UsageFacts.Diagnostics(Config), supporterNote: KitParts.SupporterNote);
         typeof(ReportWindow).GetField("kind", Any)!.SetValue(form, kind);
-        return (FrameworkElement)typeof(ReportWindow).GetMethod("Form", Any)!.Invoke(form, [null, false])!;
+        return FormOf(form);
+    }
+
+    private static FrameworkElement FormOf(ReportWindow report) =>
+        (FrameworkElement)typeof(ReportWindow).GetMethod("Form", Any)!.Invoke(report, [null, false])!;
+
+    /// <summary>The app's own parts start with a report that was typed before: the run fails when it is not back.</summary>
+    private static FrameworkElement KeptDraft()
+    {
+        var app = GuideSamples.Make();
+        var folder = app.Model.Env.Paths.Root;
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "report-draft.json"),
+                """{"Kind":"Feature","Title":"Sort the profiles","Details":"By name, please.","IncludeDetails":false}""");
+            using var parts = new KitParts(Application.Current, app, () => { }, () => false, Environment.ProcessPath!);
+            if (parts.Cards.Report.Draft != (FeedbackKind.Feature, "Sort the profiles", "By name, please.", false))
+                throw new InvalidOperationException("The report that was typed before is not back.");
+            return FormOf(parts.Cards.Report);
+        }
+        finally { Directory.Delete(folder, recursive: true); }
     }
 
     private static FrameworkElement Card(string method, params object[] args) =>

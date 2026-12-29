@@ -47,6 +47,7 @@ internal sealed class KitParts : IDisposable
         Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, showsWindow));
         Guide.OpenedByUser += news => Usage.Count(news ? UsageCounter.WhatsNewOpened : UsageCounter.GuideOpened);
         Cards = new(App, store, Usage, new(HopperInfo.KoFi), Build, () => UsageFacts.Diagnostics(app.Model), supporterNote: SupporterNote);
+        Cards.Report.KeepDraft();
         cardWait.Tick += (_, _) => TryCard();
         app.Model.Looked += SendUsageAfterLook;
         app.Model.HopsChanged += HopsChanged;

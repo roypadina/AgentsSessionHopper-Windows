@@ -148,7 +148,7 @@ already open during an update keep running with the version they started with.
   app uses the OpenRouter profile key at `openrouter.ai/api/v1/key` or the
   Anthropic Admin key at `api.anthropic.com` to check spend.
 - **Local files.** `%LOCALAPPDATA%\AgentsSessionHopper` holds settings, usage
-  snapshots, session records and event and alert logs. Claude Code keeps
+  snapshots, session records, event and alert logs and a report you typed but did not send. Claude Code keeps
   conversation history in the profiles' `projects` folder, which Setup can
   link between profiles.
 - **Secrets.** API keys, setup-tokens and optional ntfy secrets you give the app

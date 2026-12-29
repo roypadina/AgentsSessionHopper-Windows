@@ -35,5 +35,6 @@ the status line of every session (one process per call), the command line, the a
 | `sessions/<id>.settings.json` | supervisor | Claude Code | Windows only: what the Mac passes on the command line |
 | `secrets/<name>` | command line, app | all | Encrypted for this user |
 | `bin/` | app; the uninstaller removes it, for an open session only at the next sign-in | terminals, hooks, editors | Windows only: `sessionhopper.exe` and, once something was turned on that needs them, its two names in `shim/`. The app brings them up to date when it starts, so an update of the app never takes them away (`StandingProgram`). One that a session still runs from is renamed to `.old-…` first, for less than a moment nobody has the name, and removed later. Under `.shell-setup.lock` |
+| `report-draft.json` | app | app | Windows only: the bug report or feature request that is typed and not sent. Gone when it is sent or cleared |
 | `kit.json`, `Updates/`, `setup.json` | app; the setup writes `setup.json` once | app | Windows only: what updates, guide, cards and usage data remember, a downloaded update, and the choice about usage data made in the setup |
 | `shell-setup.json` | command line, app | command line, app | Windows only: PATH and the shells' files as they were before the setup. Written before anything is changed, removed when all is back. Under `.shell-setup.lock` |
