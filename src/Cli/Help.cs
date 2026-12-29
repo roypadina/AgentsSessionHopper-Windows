@@ -63,7 +63,12 @@ internal sealed partial class CommandLine
           sessionhopper login <profile>             run `claude auth login` for that profile
           sessionhopper login <profile> --token     make a `claude setup-token` for it in a throwaway folder, paste it
                                                   (several lines are fine), check it works and is not another profile's account
-          sessionhopper mcp                        {{CliWords.McpUnavailable}}
+          sessionhopper mcp share on|off <profile...>  share one MCP login store (Atlassian, Slack, … logged in once) between
+                                                  profiles that run on a setup-token; /login and /logout are off there
+          sessionhopper mcp status                 which profiles share and which MCP servers are signed in
+          sessionhopper mcp store <dir>|default    choose the shared MCP store folder
+          sessionhopper mcp restore                restore this store's MCP login backup
+          sessionhopper mcp clear                  delete this store's MCP logins and backup
           sessionhopper alerts [status]               which alerts go where: {{CliWords.PopupHelp}} and/or ntfy, per profile
           sessionhopper alerts set <profile|all> <switch|no-room|usage-warning|usage-critical|paid|warmup|guard|memory|all> [mac on|off]
                                   [ntfy on|off] [active-only on|off]  (active-only: usage alerts only while a session
@@ -121,7 +126,6 @@ internal static class CliWords
 {
     private static bool Windows => Os.Processes is WindowsProcesses;
 
-    internal const string McpUnavailable = "not available on Windows yet";
     internal static string EndInput => Windows ? "Ctrl-Z then Enter" : "Ctrl-D";
     internal const string PopupChannel = "mac";
     internal static string PopupHelp => Windows ? "Windows notification" : $"{Words.Computer} pop-up";

@@ -63,11 +63,15 @@ public static class Gateway
     /// </summary>
     public static string Key(Profile profile, HopperEnvironment env)
     {
-        if (profile.KeyFile is { } file) return ReadKeyFile(Expand(file));
+        if (profile.KeyFile is { } file) return Checked(ReadKeyFile(Expand(file)));
         var key = Os.Files.ReadSecret(SecretsDir(env), profile.Name)?.Trim();
-        return !string.IsNullOrEmpty(key) ? key
+        return !string.IsNullOrEmpty(key) ? Checked(key)
             : throw new HopperException($"{profile.Name}: no key in the {Words.Keychain}. Add it: sessionhopper profiles key {profile.Name} < keyfile");
     }
+
+    /// <summary>A store of logins is JSON: whatever a key file points to, one must never go out as a key.</summary>
+    private static string Checked(string key) =>
+        FileIO.JsonObject(key) is null ? key : throw new HopperException("a JSON object cannot be used as a profile key");
 
     /// <summary>Stores <paramref name="key"/> where <see cref="Key"/> reads it. The key never goes on a command line.</summary>
     public static string StoreKey(string key, Profile profile, HopperEnvironment env)
@@ -143,6 +147,7 @@ public static class Gateway
     public static void MarkFull(Profile profile, double until, StatePaths paths, double now) =>
         FileIO.Try(() => LimitStore.Write(new ProfileLimits(null, null, now, new LimitWindow(100, until)), profile.Name, paths));
 
+    /// <param name="share">Then an opted-in token profile gets the shared MCP login store (<see cref="McpShare.Apply"/>).</param>
     public static void ApplyClaudeToken(ref Dictionary<string, string> variables, Profile profile, HopperEnvironment env, bool share = true)
     {
         const string token = "CLAUDE_CODE_OAUTH_TOKEN";
@@ -172,6 +177,7 @@ public static class Gateway
             if (inherited || !OwnsEnvToken(profile, env)) variables.Remove(token);
             variables.Remove(TokenOwner);
         }
+        if (share) McpShare.Apply(variables, profile, env);
     }
 
     public const string TokenOwner = "SESSIONHOPPER_TOKEN_PROFILE";

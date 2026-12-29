@@ -37,6 +37,14 @@ public static class HookHandler
     {
         var ev = FileIO.JsonObject(input);
         if (FileIO.Str(ev, "hook_event_name") is not { } name) return null;
+        var answer = Handle(ev!, name, env, installedProfile);
+        // Last: the supervisor waits for what is written above.
+        if (name is "SessionStart" or "Stop") McpShare.GuardIfShared(env);
+        return answer;
+    }
+
+    private static string? Handle(JsonObject ev, string name, HopperEnvironment env, string? installedProfile)
+    {
         if (env.CurrentSessionID is not { } poolId)
         {
             if (installedProfile is not null && name == "StopFailure" && FileIO.Str(ev, "error") == "rate_limit")

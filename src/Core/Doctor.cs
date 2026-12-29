@@ -159,6 +159,19 @@ public static class Doctor
                 + (problems.Count == 0 ? "" : ": " + string.Join("; ", problems)));
         }
 
+        // Shared MCP logins rest on an undocumented Claude Code variable: check that this claude still has it.
+        if (config.Profiles.Exists(p => p.McpShare == true))
+        {
+            foreach (var line in McpShare.StatusLines(config, env)) Add(Level.Info, "MCP share: " + line);
+            if (claudePath is not null)
+            {
+                var real = Os.Files.Resolve(claudePath);
+                var knows = FileIO.Try(() => (bool?)McpShare.KnownBy(real)) == true;
+                Add(knows ? Level.Ok : Level.Warn, $"MCP share: {env.Tilde(real)} " + (knows ? $"still reads {McpShare.EnvVar}"
+                    : $"does not mention {McpShare.EnvVar} (a wrapper script, or a Claude Code update dropped it): shared profiles may each use their own MCP logins again"));
+            }
+        }
+
         var keys = new[] { "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN" }
             .Where(k => env.Vars.GetValueOrDefault(k) is { Length: > 0 }).ToList();
         if (keys.Count > 0)

@@ -63,7 +63,7 @@ internal sealed partial class CommandLine
             var vars = new Dictionary<string, string>(env.Vars, HopperEnvironment.VariableComparer);
             string[] apiVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
             foreach (var key in (string[])[.. apiVariables, "CLAUDE_CODE_OAUTH_TOKEN",
-                "DISABLE_LOGIN_COMMAND", "DISABLE_LOGOUT_COMMAND", "CLAUDE_SECURESTORAGE_CONFIG_DIR"]) vars.Remove(key);
+                "DISABLE_LOGIN_COMMAND", "DISABLE_LOGOUT_COMMAND", McpShare.EnvVar]) vars.Remove(key);
             vars["CLAUDE_CONFIG_DIR"] = tmp;
             var status = Claude.RunInTerminal(claude, ["setup-token"], vars);
             if (status != 0) return Die($"claude setup-token failed (exit {status}). Nothing stored.");
@@ -73,7 +73,7 @@ internal sealed partial class CommandLine
             Out("Checking the token works (one tiny request)...");
             var file = Path.Combine(tmp, "token");
             Gateway.WritePrivate(Encoding.UTF8.GetBytes(token), file);
-            var trial = profile with { KeyFile = file };
+            var trial = profile with { KeyFile = file, McpShare = null };
             // Only the new token can make it pass.
             var trialEnv = env with { Vars = env.Vars };
             foreach (var key in apiVariables) trialEnv.Vars.Remove(key);

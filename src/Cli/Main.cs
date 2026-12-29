@@ -165,7 +165,7 @@ internal sealed partial class CommandLine(HopperEnvironment env)
                 "guard" => GuardCommand(a),
                 "profiles" => ProfilesCommand(a),
                 "login" => LoginCommand(a),
-                "mcp" => Die(CliWords.McpUnavailable),
+                "mcp" => McpCommand(a),
                 "alerts" => AlertsCommand(a),
                 "delegate" => DelegateCommand(a),
                 "plugins" => PluginsCommand(a),

@@ -155,7 +155,7 @@ public sealed class DoctorLaterTests
     }
 
     [Fact]
-    public void TestMcpSharingDoesNotAddAProbe()
+    public void TestMcpSharingIsNamedAndClaudeIsAskedOnlyWhenFound()
     {
         using var box = new AlertTestFolder();
         var missingClaude = Path.Combine(box.Root, "missing", "claude");
@@ -165,7 +165,16 @@ public sealed class DoctorLaterTests
         FileIO.Encode(new HopperConfig { Profiles = [profile] }, env.Paths.Config);
         var checks = Doctor.Run(env, () => []);
         Assert.Contains(checks, c => c.Message.StartsWith("claude not found on PATH.", StringComparison.Ordinal));
-        Assert.DoesNotContain(checks, c => c.Message.StartsWith("MCP share:", StringComparison.Ordinal));
+        Assert.Contains(checks, c => c.Message.StartsWith("MCP share: sample: share is on, but it has no setup-token", StringComparison.Ordinal));
+        Assert.DoesNotContain(checks, c => c.Message.Contains(McpShare.EnvVar, StringComparison.Ordinal));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(missingClaude)!);
+        foreach (var (text, level) in new[] { ("a program", Doctor.Level.Warn), ($"a program with {McpShare.EnvVar} in it", Doctor.Level.Ok) })
+        {
+            File.WriteAllText(missingClaude, text);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(missingClaude, (UnixFileMode)0b111_000_000);
+            Assert.Equal(level, Assert.Single(Doctor.Run(env, () => []), c => c.Message.Contains(McpShare.EnvVar, StringComparison.Ordinal)).Level);
+        }
     }
 
     [Fact]

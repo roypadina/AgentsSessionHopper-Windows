@@ -173,11 +173,11 @@ public sealed class SetupModel : Observable
     public string Title => "Profiles for Claude Code";
     public string Text => "Keep your own Claude accounts side by side, one Claude Code profile each. When one runs low, you are asked whether to continue the conversation on another. Nothing moves until you confirm, except in the VS Code side panel, which moves by itself at a limit.";
 
-    /// <summary>Four sentences in a card, each with its sign. The Mac's also name shared MCP logins, which this app does not have.</summary>
+    /// <summary>Four sentences in a card, each with its sign.</summary>
     public IReadOnlyList<(Symbol Symbol, string Text)> Promises { get; } =
     [
         (Symbol.Check, "Starts the official, unmodified `claude`, one config folder per account."),
-        (Symbol.Check, "Never reads your Claude login; it keeps only secrets you give it."),
+        (Symbol.Check, "Never reads your Claude login or Claude Code's sign-in files (unless you turn on shared MCP logins); it keeps only secrets you give it."),
         (Symbol.Check, "Makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off in Settings). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same)."),
         (Symbol.PersonCheck, "Use it only with accounts that are yours, never shared with anyone."),
     ];

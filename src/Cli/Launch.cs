@@ -97,6 +97,9 @@ internal sealed partial class CommandLine
         WarnStaleClaudeBin();
         var direct = env.CurrentSessionID is not null || (first is not null && PassthroughCommands.Contains(first))
             || a.Exists(PassthroughFlags.Contains);
+        // In a session on the shared MCP store, a login would land in that store and a logout would delete everyone's MCP logins.
+        if ((a is ["setup-token", ..] or ["auth", "login" or "logout", ..]) && McpShare.InSharedSession(env))
+            return Die($"claude {string.Join(' ', a.Take(2))} is blocked in a session that shares MCP logins. Log a profile in with: sessionhopper login <profile> --token");
         if (!direct) return Launch(a);
         var claude = Claude.Locate(env);
         // Locate skips our shim. When it finds no real Claude, check what the caller pointed to.

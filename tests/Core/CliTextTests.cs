@@ -128,7 +128,10 @@ public sealed class CliTextTests : IDisposable
     [InlineData("profiles import", 0, "Nothing new found.\nNothing inside the profile folders was changed. Check sharing with: sessionhopper doctor", "")]
     [InlineData("profiles add sample --openrouter", 1, "", "add your Claude profiles first (sessionhopper profiles import); the API-key profile goes last")]
     [InlineData("login missing --token", 1, "", "usage: sessionhopper login <profile> [--token]")]
-    [InlineData("mcp status", 1, "", "not available on Windows yet")]
+    [InlineData("mcp share on", 1, "", "usage: sessionhopper mcp share on|off <profile...>")]
+    [InlineData("mcp share on absent", 1, "", "No profile named absent. See: sessionhopper profiles list")]
+    [InlineData("mcp store", 1, "", "usage: sessionhopper mcp store <dir>|default")]
+    [InlineData("mcp restore", 1, "", "there are no MCP logins in the backup")]
     [InlineData("alerts deliver missing", 1, "", "")]
     [InlineData("alerts set absent bad ntfy on", 1, "", "No profile named absent. See: sessionhopper profiles list")]
     [InlineData("run -P missing -- -p", 1, "", "no profiles yet. Run: sessionhopper profiles import")]
@@ -290,7 +293,7 @@ public sealed class CliTextTests : IDisposable
         Assert.Empty(help.Stderr);
         Assert.StartsWith("sessionhopper: profiles for Claude Code.", help.Stdout);
         Assert.Contains("sessionhopper shell [install|remove|status]", help.Stdout);
-        Assert.Contains("not available on Windows yet", help.Stdout);
+        Assert.Contains("mcp share on|off <profile...>", help.Stdout);
         Assert.Equal(help, Run(["--help"]));
     }
 

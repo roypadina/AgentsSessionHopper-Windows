@@ -24,7 +24,7 @@ public sealed class WordsTests
         "Send a bug report", "Send a feature request", "Beta",
         "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off below) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
         "Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the app talks to it only while a topic is set. Clear the topic to turn ntfy off. Press Return to store the token in the Keychain.",
-        "Never reads your Claude login; it keeps only secrets you give it.",
+        "Never reads your Claude login or Claude Code's sign-in files (unless you turn on shared MCP logins); it keeps only secrets you give it.",
         "Makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off in Settings). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same).",
         "It never reads your Claude login. The app checks for updates, sends the bug reports you submit and anonymous usage data you can switch off in Settings, and uses the network for any ntfy alerts or API-key spend checks you turn on. A usage refresh or opt-in warm-up runs `claude`. Use it only with accounts that are yours.",
         // The wrapper instead of an alias, a program instead of a link.

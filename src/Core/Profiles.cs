@@ -26,12 +26,14 @@ public static class Profiles
                 .OrderBy(n => n == ".claude" ? "" : n, StringComparer.Ordinal)
                 .Where(n => Directory.Exists(Path.Combine(home, n)))
                 .Where(n => n == ".claude" || (!copies.Any(n.ToLowerInvariant().Contains) && markers.Any(m => Path.Exists(Path.Combine(home, n, m)))))
+                .Where(n => !Name(n).StartsWith('.'))
                 .Select(n => new Profile(Name(n), Path.Combine(home, n), n != ".claude")),
         ];
     }
 
     /// <summary>The discovered ones that are not in the list. The same folder may be written differently there.</summary>
-    public static List<Profile> FindNew(string home, HopperConfig config) => Discover(home).FindAll(p => !config.Profiles.Exists(known => SamePath(known.Dir, p.Dir)));
+    public static List<Profile> FindNew(string home, HopperConfig config) => Discover(home).FindAll(p =>
+        !config.Profiles.Exists(known => SamePath(known.Dir, p.Dir)) && !McpShare.IsStore(p.Dir, config, home));
 
     /// <summary><c>.claude</c> → default, <c>.claude-work</c> → work, <c>.claude3</c> → claude3.</summary>
     public static string Name(string entry)
@@ -110,6 +112,8 @@ public static class Profiles
         if (!IsValidName(name)) throw new HopperException("profile names use letters, digits, - and _ (max 32)");
         var did = new List<string>();
         dir = Path.GetFullPath(dir);
+        if (McpShare.IsStore(dir, paths is { } at ? HopperConfig.Load(at) : new(), home))
+            throw new HopperException("the shared MCP store cannot be used as a profile folder");
         if (!Directory.Exists(dir))
         {
             // Claude Code protects the sign-in it keeps here with nothing but the folder's rights.
@@ -174,9 +178,6 @@ public static class Profiles
     internal static bool SamePath(string a, string b) =>
         Os.Files.Same(a, b) || HopperEnvironment.VariableComparer.Equals(Path.TrimEndingDirectorySeparator(Os.Files.Resolve(a)), Path.TrimEndingDirectorySeparator(Os.Files.Resolve(b)));
 
-    // `McpShare.envVar` in Swift. McpShare is left out here, a session of another version may still have left the variable behind.
-    private const string McpStoreVar = "CLAUDE_SECURESTORAGE_CONFIG_DIR";
-
     /// <summary>Environment for running the unmodified <c>claude</c> under <paramref name="profile"/>.</summary>
     public static Dictionary<string, string> Environment(Profile profile, IReadOnlyDictionary<string, string> @base)
     {
@@ -187,8 +188,8 @@ public static class Profiles
         // "This session belongs to another account" dialog; moving across accounts is our whole job.
         env["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"] = "1";
         // Inherited from a session on the shared MCP store: each profile's logins live in its own folder, and only
-        // an opted-in token profile gets the store back (`McpShare.apply`). `claude auth login` must never write there.
-        if (env.Remove(McpStoreVar))
+        // an opted-in token profile gets the store back (`McpShare.Apply`). `claude auth login` must never write there.
+        if (env.Remove(McpShare.EnvVar))
         {
             env.Remove("DISABLE_LOGIN_COMMAND");
             env.Remove("DISABLE_LOGOUT_COMMAND");
@@ -304,7 +305,7 @@ public static class Claude
     public static Dictionary<string, string> AuthEnvironment(Profile profile, HopperEnvironment env)
     {
         var e = Profiles.Environment(profile, env.Vars);
-        Gateway.ApplyClaudeToken(ref e, profile, env);
+        Gateway.ApplyClaudeToken(ref e, profile, env, share: false);
         return e;
     }
 

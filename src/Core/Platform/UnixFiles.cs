@@ -146,7 +146,13 @@ internal sealed unsafe class UnixFiles : IFiles
 
     public bool Same(string a, string b) => RealPath(a) is { } x && x == RealPath(b);
 
-    public void MakePrivateFolder(string path) => Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    public void MakePrivateFolder(string path)
+    {
+        const UnixFileMode mine = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        Directory.CreateDirectory(path, mine);
+        // One that was there keeps its mode.
+        File.SetUnixFileMode(path, mine);
+    }
 
     public IReadOnlyList<string>? OthersWithAccess(string path)
     {
