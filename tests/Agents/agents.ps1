@@ -202,12 +202,12 @@ function Check-PluginStatus {
 }
 
 $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$powerShell = (Get-Command pwsh.exe -CommandType Application).Source
+$powerShell = (Get-Command pwsh.exe -CommandType Application | Select-Object -First 1).Source
 $cmd = Join-Path $env:SystemRoot 'System32\cmd.exe'
-$git = (Get-Command git.exe -CommandType Application).Source
+$git = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
 $bash = Find-GitBash $git
-$nodeFolder = Split-Path (Get-Command node.exe -CommandType Application).Source
-$dotnetFolder = Split-Path (Get-Command dotnet.exe -CommandType Application).Source
+$nodeFolder = Split-Path (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+$dotnetFolder = Split-Path (Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source
 try {
     foreach ($dir in @($bin, $fixtureHome, (Join-Path $root 'fake data'), (Join-Path $root 'codex home'), (Join-Path $root 'claude config'))) {
         $null = [IO.Directory]::CreateDirectory($dir)

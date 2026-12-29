@@ -37,7 +37,7 @@ internal static class Program
             }
         }
         if (args.Length < 2) failed += WindowRooms.Check(folder);
-        if (args.Length < 2 && SidebarClicks.Wanted) SidebarClicks.Check();  // reports only, until the cause is known
+        if (args.Length < 2 && SidebarClicks.Wanted) failed += SidebarClicks.Check();
         return failed;
     }
 }
