@@ -71,8 +71,12 @@ public sealed record HopperEnvironment
             double.TryParse(variables.GetValueOrDefault(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                 ? value : fallback;
 
-        return new HopperEnvironment(Path.GetFullPath(home), Path.GetFullPath(state),
-            RealSelf(selfPath ?? Environment.ProcessPath ?? Environment.GetCommandLineArgs()[0]), bin,
+        // The one in the app's folder, started directly: what it writes down (hooks, paths for other tools) must outlive an update of that folder.
+        var self = RealSelf(selfPath ?? Environment.ProcessPath ?? Environment.GetCommandLineArgs()[0]);
+        var standing = StandingProgram.At(Path.GetFullPath(state));
+        if (Os.Processes is WindowsProcesses && File.Exists(Path.Combine(Path.GetDirectoryName(self)!, "AgentsSessionHopper.exe")) && File.Exists(standing)) self = standing;
+
+        return new HopperEnvironment(Path.GetFullPath(home), Path.GetFullPath(state), self, bin,
             Seconds("SESSIONHOPPER_KILL_GRACE", 10), Seconds("SESSIONHOPPER_POLL", 0.25),
             Seconds("SESSIONHOPPER_RESET_SLACK", 60), variables) { StaleClaudeBin = stale };
     }

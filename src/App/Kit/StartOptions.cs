@@ -8,6 +8,9 @@ namespace SessionHopper.App;
 /// <param name="Outcome">What the setup says about an update. It watches such a start.</param>
 internal sealed record StartOptions(string Order, bool Silent, UpdateOutcome? Outcome)
 {
+    /// <summary>The setup looks how this start goes, also when it could not name the version before.</summary>
+    internal static bool Watched(IReadOnlyList<string> args) => args.Contains("--updated-from") || args.Contains("--update-failed");
+
     internal const string Quit = "--quit", Cleanup = "--cleanup", InstallUpdate = "--install-update", Background = "--background";
 
     /// <summary>Unknown words are passed over: a newer setup may say more than this version knows.</summary>

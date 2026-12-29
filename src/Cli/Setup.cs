@@ -31,7 +31,7 @@ internal sealed partial class CommandLine
                     Setup.RemoveShell(env).ForEach(Out);
                     break;
                 case "link-shim":
-                    Out(Setup.LinkShim(Os.Files.Resolve(env.SelfPath), env.Home));
+                    Out(Setup.LinkShim(Os.Files.Resolve(env.SelfPath), env.Home, env.Paths.Root));
                     break;
                 default:
                     return Die(CliWords.ShellUsage);

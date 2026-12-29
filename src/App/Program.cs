@@ -31,7 +31,7 @@ internal static class Program
     private static int Run(string[] args)
     {
         var options = StartOptions.Read(args);
-        if (options.Outcome is not null) quietUntil = Environment.TickCount64 + 35_000;
+        if (StartOptions.Watched(args)) quietUntil = Environment.TickCount64 + 35_000;
         if (RealFolders.Refused() is { } why) return Refuse(why);
 
         var dispatcher = Dispatcher.CurrentDispatcher;
@@ -45,9 +45,10 @@ internal static class Program
         var shipped = Path.Combine(Path.GetDirectoryName(executable)!, "sessionhopper.exe");
         var env = HopperEnvironment.Current(shipped);
         env.SelfPath = StandingProgram.At(env.Paths.Root);
-        if (options.Order == StartOptions.Cleanup) return Cleanup.Run(env, executable, WindowsDesktop.Starter(executable));
+        if (options.Order == StartOptions.Cleanup) return Cleanup.Run(env, WindowsDesktop.Starter(executable));
         if (!File.Exists(shipped)) return Refuse("AgentsSessionHopper needs sessionhopper.exe beside its own executable.");
 
+        Cleanup.Forget();
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         application.DispatcherUnhandledException += (_, e) =>
         {

@@ -23,7 +23,7 @@ public static class Doctor
             + "Before 1.31.0 it leaked for as long as a session ran, and a running session keeps the version it started with. Restart each to free it: end the session (/exit in Claude Code), then its command below." + rows);
     }
 
-    public static List<Check> Run(HopperEnvironment env) => Run(env, Setup.NewShellFinds);
+    public static List<Check> Run(HopperEnvironment env) => Run(env, () => Setup.NewShellFinds(env));
 
     internal static List<Check> Run(HopperEnvironment env, Func<IReadOnlyList<(string Shell, string Path)>> newShellFinds)
     {

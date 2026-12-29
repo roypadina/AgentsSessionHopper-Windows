@@ -19,7 +19,7 @@ internal sealed class KitParts : IDisposable
     private readonly UpdateWindow updateWindow;
     private readonly DispatcherTimer quarter = new() { Interval = TimeSpan.FromMinutes(15) };
     private readonly List<Action> early = [];
-    private bool ready, disposed;
+    private bool begun, ready, disposed;
 
     /// <param name="quit">The app's own end: it waits for changes to the user's files.</param>
     /// <param name="showsWindow">A window of ours is on the screen: nothing opens by itself now.</param>
@@ -27,6 +27,8 @@ internal sealed class KitParts : IDisposable
     {
         this.app = app;
         App = KitApp.From(typeof(KitParts).Assembly, AppWords.App, Slug, HopperInfo.Repo, app.Model.Env.Paths.Root);
+        // The setup keeps the user's choice about usage data in the usual folder. With another one nobody would find it.
+        if (App.DataFolder != HopperEnvironment.DefaultStateDir()) App = App with { FeedbackEndpoint = null };
         store = KitStore.For(App);
         Updater = new(App, store, PadinaKit.UpdateWindow.Host(application, () => app.Model.BusyWith, FinishWork, quit));
         updateWindow = new(Updater);
@@ -43,11 +45,12 @@ internal sealed class KitParts : IDisposable
     internal Guide Guide { get; }
     internal ContactCards Cards { get; }
 
-    /// <summary>The state is known.</summary>
+    /// <summary>The state is known, or cannot be read: an update may be just what repairs that.</summary>
     /// <param name="ranBefore">This PC had the app before: What's New is for it, the tour is not.</param>
     internal async void Begin(UpdateOutcome? outcome, bool ranBefore, bool silent)
     {
-        if (disposed) return;
+        if (disposed || begun) return;
+        begun = true;
         if (store.Date(InstalledKey) is null) store.Set(InstalledKey, DateTimeOffset.UtcNow);
         // The setup's news first: a version that failed must not install itself again.
         if (outcome is not null) await Updater.ApplyOutcome(outcome);
@@ -64,6 +67,9 @@ internal sealed class KitParts : IDisposable
 
     /// <summary>A later start brought it to this copy.</summary>
     internal void Tell(UpdateOutcome outcome) => WhenReady(() => _ = Updater.ApplyOutcome(outcome));
+
+    /// <summary>The user started the app again: what a silent start held back may open.</summary>
+    internal void OpenedAgain() => WhenReady(Guide.UserOpenedApp);
 
     /// <summary>For <c>--install-update</c>: CI proves a real update with it.</summary>
     internal void InstallUpdate() => WhenReady(async () =>

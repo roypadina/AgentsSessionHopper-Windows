@@ -252,7 +252,7 @@ public sealed class SetupModel : Observable
             if (failed.Count > 0) throw new HopperException(string.Join("\n", log.Concat(failed.Distinct())));
             if (!install && state.Count == 0 && profiles.Count > 0) throw new HopperException("Claude Code did not say which profiles have it.");
             return !install ? [] : log.Count == 0 ? ["The skill is in every profile."] : log;
-        }, busy: install ? "the skill is being installed" : null);
+        }, changes: install, busy: install ? "the skill is being installed" : null);
     }
 
     public SetupStep Checks { get; }

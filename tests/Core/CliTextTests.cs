@@ -171,7 +171,7 @@ public sealed class CliTextTests : IDisposable
         Assert.Equal(broken, File.ReadAllText(Paths.Config));
     }
 
-    /// <summary>The uninstaller stops then, and says why; what it finds without the list is still put back.</summary>
+    /// <summary>It says so and goes on: what it finds without the list is put back, and a broken file keeps nobody from uninstalling.</summary>
     [Fact(Skip = NeedsMac, SkipUnless = nameof(HasMacPlatform))]
     public void UninstallWithABrokenConfigStillTakesTheHooksOut()
     {
@@ -179,7 +179,7 @@ public sealed class CliTextTests : IDisposable
         Assert.Equal(0, Run(["install-hooks", "--profile", "work"]).Code);
         File.WriteAllText(Paths.Config, "{ not json");
         var (code, stdout, stderr) = Run(["__uninstall"]);
-        Assert.Equal(1, code);
+        Assert.Equal(0, code);
         Assert.Contains($"{Paths.Config} cannot be read", stderr);
         Assert.Contains("StopFailure hook removed", stdout);
     }

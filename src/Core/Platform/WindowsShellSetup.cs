@@ -122,7 +122,8 @@ internal static unsafe partial class WindowsShellSetup
     {
         var folder = Path.GetDirectoryName(ShimPath(program))!;
         if (!Directory.Exists(folder)) Os.Files.MakePrivateFolder(folder);
-        RemoveOld(folder);
+        Tidy(ShimPath(program));
+        Tidy(CommandPath(program));
         var missing = MissingShims(program);
         foreach (var shim in missing)
             Swap(shim, next => { if (!OperatingSystem.IsWindows() || !CreateHardLink(next, program, 0)) File.Copy(program, next); });
@@ -130,20 +131,22 @@ internal static unsafe partial class WindowsShellSetup
     }
 
     /// <summary>
-    /// Puts a new file at <paramref name="at"/> in two renames. One that a session runs from cannot be deleted, only renamed; the renamed ones go
-    /// the next time. Whatever fails, the one that was there is there again.
+    /// Puts a new file at <paramref name="at"/> in one step. Windows refuses that for one that a session runs from: that one is renamed first, and
+    /// goes the next time. Whatever fails, the one that was there is there again; after a power cut in between, <see cref="Tidy"/> brings it back.
     /// </summary>
     internal static void Swap(string at, Action<string> make)
     {
-        var name = Path.Combine(Path.GetDirectoryName(at)!, Path.GetFileNameWithoutExtension(at));
         var mark = Guid.NewGuid().ToString("N");
-        string next = $"{name}.new-{mark}", old = $"{name}.old-{mark}";
+        string next = $"{Stem(at)}.new-{mark}", old = $"{Stem(at)}.old-{mark}";
         try
         {
             make(next);
-            var had = Os.Files.Take(at, old);
+            if (!File.Exists(next)) throw new IOException($"{next} is gone");
+            try { Os.Files.Take(next, at); return; }
+            catch (Exception e) when (FileIO.IsFileError(e) && File.Exists(at)) { }
+            Os.Files.Take(at, old);
             try { if (!Os.Files.Take(next, at)) throw new IOException($"{next} is gone"); }
-            catch when (had)
+            catch
             {
                 Os.Files.Take(old, at);
                 throw;
@@ -153,9 +156,23 @@ internal static unsafe partial class WindowsShellSetup
         FileIO.Remove(old);
     }
 
-    internal static void RemoveOld(string folder)
+    private static string Stem(string at) => Path.Combine(Path.GetDirectoryName(at)!, Path.GetFileNameWithoutExtension(at));
+
+    /// <summary>What earlier swaps of this file left: brings the file back when it is missing, and removes the rest that nobody runs any more.</summary>
+    internal static void Tidy(string at)
     {
-        foreach (var old in OldShims(folder)) FileIO.Remove(old);
+        if (!File.Exists(at) && Left(at, "old").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() is { } last) FileIO.Try(() => Os.Files.Take(last, at));
+        foreach (var left in Leftovers(at)) FileIO.Remove(left);
+    }
+
+    /// <summary>Only names that <see cref="Swap"/> makes: other files in the folder are not ours.</summary>
+    internal static IEnumerable<string> Leftovers(string at) => Left(at, "old").Concat(Left(at, "new"));
+
+    private static string[] Left(string at, string kind)
+    {
+        var folder = Path.GetDirectoryName(at)!;
+        return !Directory.Exists(folder) ? [] : [.. Directory.EnumerateFiles(folder, $"{Path.GetFileNameWithoutExtension(at)}.{kind}-*")
+            .Where(f => Guid.TryParseExact(Path.GetFileName(f).AsSpan(Path.GetFileNameWithoutExtension(at).Length + kind.Length + 2), "N", out _))];
     }
 
     private static List<string> MissingShims(string program) => [.. new[] { ShimPath(program), CommandPath(program) }.Where(shim => !IsCurrent(shim, program))];
@@ -169,7 +186,7 @@ internal static unsafe partial class WindowsShellSetup
         return a.Length == b.Length && a.LastWriteTimeUtc == b.LastWriteTimeUtc;
     }
 
-    private static List<string> OldShims(string folder) => [.. Directory.EnumerateFiles(folder, "*.old-*"), .. Directory.EnumerateFiles(folder, "*.new-*")];
+    private static List<string> OldShims(string folder) => [.. Leftovers(Path.Combine(folder, "claude.exe")), .. Leftovers(Path.Combine(folder, "sessionhopper.exe"))];
 
     // MARK: PATH
 

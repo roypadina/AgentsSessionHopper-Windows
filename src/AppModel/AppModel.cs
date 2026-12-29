@@ -538,7 +538,7 @@ public sealed class AppModel : Observable
     {
         if (Config.Profile(name) is not { } p || !cloudBusy.Add(name)) return Outcome.Done;
         Tell();
-        return Long(() => { Engine.ChangeCloudJob(p, time, Env); return ""; }, (_, problem) => { cloudBusy.Remove(name); return problem; }, busy: "a scheduled job is being changed");
+        return Long(() => { Engine.ChangeCloudJob(p, time, Env); return ""; }, (_, problem) => { cloudBusy.Remove(name); return problem; }, changes: true, busy: "a scheduled job is being changed");
     }
 
     // MARK: Actions (same files as the command line)

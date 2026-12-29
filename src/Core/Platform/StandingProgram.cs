@@ -16,10 +16,10 @@ internal static class StandingProgram
     internal static bool Place(string shipped, string stateDir)
     {
         var program = At(stateDir);
-        using var held = Os.Files.Lock(Path.Combine(stateDir, ".shell-setup.lock"));
+        using var held = Os.Files.Lock(LockFile(stateDir));
         var folder = Path.GetDirectoryName(program)!;
         if (!Directory.Exists(folder)) Os.Files.MakePrivateFolder(folder);
-        WindowsShellSetup.RemoveOld(folder);
+        WindowsShellSetup.Tidy(program);
         var changed = !WindowsShellSetup.IsCurrent(program, shipped);
         // A copy, not a second name of the same file: the next update could not clear away its old folder while a session runs from it.
         if (changed) WindowsShellSetup.Swap(program, next => File.Copy(shipped, next));
@@ -29,18 +29,25 @@ internal static class StandingProgram
     }
 
     /// <summary>
-    /// Takes the folder away, for the uninstaller. A file that a session still runs from cannot be deleted, only renamed: it goes to
-    /// <paramref name="room"/>, the program folder, which the uninstaller clears at the next sign-in.
+    /// Takes it away with its names, for the uninstaller; files that are not ours stay. False: a session still runs from it or is told to by its
+    /// hooks. Then all of it stays for that session, and the caller has it cleared away later.
     /// </summary>
-    internal static void Remove(string stateDir, string room)
+    internal static bool Remove(StatePaths paths)
     {
-        var folder = Path.GetDirectoryName(At(stateDir))!;
-        if (!Directory.Exists(folder)) return;
-        foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
-        {
-            try { Os.Files.Remove(file); }
-            catch (Exception e) when (FileIO.IsFileError(e)) { Os.Files.Take(file, Path.Combine(room, $"{Path.GetFileName(file)}.old-{Guid.NewGuid():N}")); }
-        }
-        Directory.Delete(folder, recursive: true);
+        var program = At(paths.Root);
+        var folder = Path.GetDirectoryName(program)!;
+        if (!Directory.Exists(folder)) return true;
+        if (Sessions.Live(paths).Count > 0) return false;
+        using var held = Os.Files.Lock(LockFile(paths.Root));
+        string shims = Path.GetDirectoryName(WindowsShellSetup.ShimPath(program))!;
+        var all = true;
+        foreach (var name in new[] { WindowsShellSetup.ShimPath(program), WindowsShellSetup.CommandPath(program), program })
+            foreach (var file in WindowsShellSetup.Leftovers(name).Prepend(name).ToList())
+                all &= FileIO.Try(() => Os.Files.Remove(file));
+        foreach (var dir in new[] { shims, folder })
+            if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+        return all;
     }
+
+    internal static string LockFile(string stateDir) => Path.Combine(stateDir, ".shell-setup.lock");
 }

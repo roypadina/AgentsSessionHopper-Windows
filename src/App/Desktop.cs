@@ -47,11 +47,15 @@ internal sealed class Desktop : IOutside, IDisposable
     {
         // Guide, reports and updates have windows that are made inside the kit. A card makes way for every one of them.
         EventManager.RegisterClassHandler(typeof(PDWindow), FrameworkElement.LoadedEvent, new RoutedEventHandler((_, _) => { if (!stopped) kit.MakeWay(); }));
-        app.Start(options.Silent, ranBefore =>
+        app.Start(options.Silent, ranBefore => kit.Begin(options.Outcome, ranBefore, options.Silent));
+        if (options.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
+        var late = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        late.Tick += (_, _) =>
         {
-            kit.Begin(options.Outcome, ranBefore, options.Silent);
-            if (options.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
-        });
+            late.Stop();
+            kit.Begin(options.Outcome, ranBefore: true, silent: true);
+        };
+        late.Start();
     }
 
     /// <summary>A second start ended and left its words here.</summary>
@@ -64,7 +68,7 @@ internal sealed class Desktop : IOutside, IDisposable
         if (later.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
         else if (!later.Silent)
         {
-            kit.Guide.UserOpenedApp();
+            kit.OpenedAgain();
             app.StartedAgain();
         }
     }
@@ -245,6 +249,8 @@ internal sealed class Desktop : IOutside, IDisposable
         kit.Dispose();
         panel?.Close();
         foreach (var window in opened.Values.ToArray()) window.Close();
+        // The kit's report window too.
+        foreach (var window in application.Windows.OfType<PDWindow>().Where(w => w.IsVisible).ToArray()) window.Close();
     }
 
     private void SystemChanged(SystemMoment moment)
@@ -269,8 +275,8 @@ internal sealed class Desktop : IOutside, IDisposable
     public MenuEntry UpdateEntry => KitParts.Entry(UpdateMenu.Entry(kit.Updater));
     public IReadOnlyList<MenuEntry> GuideEntries => [.. kit.Guide.MenuEntries().Select(KitParts.Entry)];
     public IReadOnlyList<MenuEntry> CardEntries => [.. kit.Cards.Entries().Select(KitParts.Entry)];
-    public void ReportBug() => kit.Cards.Report.Show(FeedbackKind.Bug);
-    public void RequestFeature() => kit.Cards.Report.Show(FeedbackKind.Feature);
+    public void ReportBug() { if (!stopped) kit.Cards.Report.Show(FeedbackKind.Bug); }
+    public void RequestFeature() { if (!stopped) kit.Cards.Report.Show(FeedbackKind.Feature); }
     public void OpenSupport() => kit.Cards.OpenTip();
     public void Count(string name, int by = 1) => kit.Usage.Count(name, by);
     public void Announce(string text) => messages.Announce(text);

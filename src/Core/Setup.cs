@@ -380,14 +380,11 @@ public static partial class Setup
     /// <summary>Turns it on, after writing down how everything was. Answers what each shell starts now. Throws when nothing, or not everything, could be done; then all is back.</summary>
     public static List<string> InstallShell(HopperEnvironment env) => WindowsShellSetup.Install(Places(env));
 
-    /// <summary>False with SESSIONHOPPER_HOME on another folder: then the setup was never on, and this user's terminals are left alone.</summary>
-    public static bool ShellIsOurs(HopperEnvironment env) => Places(env).Refused is null;
-
     /// <summary>Puts everything back.</summary>
     public static List<string> RemoveShell(HopperEnvironment env) => WindowsShellSetup.Remove(Places(env));
 
     /// <summary>
-    /// For the uninstaller: the wrapper of every terminal and the hooks in the profiles. Settings, history and stored keys stay. False: something
+    /// For the uninstaller: the hooks in the profiles and the wrapper of every terminal. Settings, history and stored keys stay. False: something
     /// could not be put back, and <paramref name="problem"/> got why.
     /// </summary>
     public static bool RemoveTraces(HopperEnvironment env, Action<string> say, Action<string> problem)
@@ -398,12 +395,14 @@ public static partial class Setup
             try { foreach (var line in remove()) say(line); }
             catch (Exception e) when (FileIO.IsFileError(e)) { problem($"{what}: {e.Message}"); all = false; }
         }
-        if (Os.Processes is WindowsProcesses && ShellIsOurs(env)) Try("terminals", () => RemoveShell(env));
-        // Also in folders that were taken off the list: their hooks are still there.
+        // Also in folders that were taken off the list: their hooks are still there. A broken list must not keep the user from uninstalling.
         List<Profile> listed = [];
-        Try("settings", () => { listed = HopperConfig.Load(env.Paths).Profiles; return []; });
+        try { listed = HopperConfig.Load(env.Paths).Profiles; }
+        catch (Exception e) when (FileIO.IsFileError(e)) { problem($"settings: {e.Message}"); }
         foreach (var profile in listed.Concat(Profiles.Discover(env.Home).Where(p => !listed.Any(l => Os.Files.Same(l.Dir, p.Dir)))))
             Try(profile.Name, () => HookInstaller.HasTraces(profile) ? HookInstaller.Uninstall(profile, env) : []);
+        // Asked once: every PowerShell may take its time to answer, and the uninstaller waits a minute for all of this.
+        if (Os.Processes is WindowsProcesses && Places(env) is { Refused: null } places) Try("terminals", () => WindowsShellSetup.Remove(places));
         return all;
     }
 
@@ -418,11 +417,12 @@ public static partial class Setup
     public static string ShimLink(HopperEnvironment env) =>
         Os.Processes is WindowsProcesses ? WindowsShellSetup.ShimPath(WindowsShellSetup.ProgramOf(env.SelfPath)) : ShimLink(env.Home);
 
-    public static string LinkShim(string cli, string home)
+    public static string LinkShim(string cli, string home, string? stateDir = null)
     {
         if (Os.Processes is WindowsProcesses)
         {
             var program = WindowsShellSetup.ProgramOf(cli);
+            using var held = stateDir is null ? null : Os.Files.Lock(StandingProgram.LockFile(stateDir));
             var made = WindowsShellSetup.PlaceShims(program);
             return $"{(made ? "made" : "already there:")} {WindowsShellSetup.ShimPath(program)}. Use it as the Claude binary path in JetBrains or another tool.";
         }
@@ -514,8 +514,8 @@ public static partial class Setup
     }
 
     /// <summary>Which <c>claude</c> a new terminal starts, per shell on this PC.</summary>
-    public static List<(string Shell, string Path)> NewShellFinds() =>
-        OperatingSystem.IsWindows() ? WindowsShellSetup.NewShellFinds(ShellPlaces.Real(HopperEnvironment.Current())) : [];
+    public static List<(string Shell, string Path)> NewShellFinds(HopperEnvironment env) =>
+        OperatingSystem.IsWindows() ? WindowsShellSetup.NewShellFinds(ShellPlaces.Real(env)) : [];
 }
 
 /// <summary>What turning the wrapper on would change. Everything in it is a sentence for the user or a path.</summary>
