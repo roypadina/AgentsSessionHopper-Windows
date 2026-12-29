@@ -14,3 +14,14 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Shared MCP logins: sessions with an API key or address of their own, the store folder check, the store a session started with, and what `mcp restore` brings back | `0e30b4a` | 2026-12-29 | done `44e54d9` |
 | A `CLAUDE_CODE_OAUTH_TOKEN` from the shell stays with its profile when the profiles are reordered | `0e30b4a`, `9b7efaf` | 2026-12-29 | done `f95cde8` |
 | Version numbers and release texts of 1.34.1 | `2c1a25c`, `4dc2090` | 2026-12-29 | not for Windows: only the Mac app's version, texts and pictures |
+| A warm-up pass keeps a `CLAUDE_CODE_OAUTH_TOKEN` from the shell with its profile | `bd87d9e` | 2026-12-29 | done `48caf4b` |
+| The end of a turn is noted before the shared MCP logins are checked | `a0504c3` | 2026-12-29 | done `44e54d9` |
+| Quit, update and log-out wait for a cloud job change or a skill installation | `2b1340f` | 2026-12-29 | done `41b2954` |
+| Settings that cannot be read are named at the start, and no usage data is sent then | `2b1340f` | 2026-12-29 | done `a794e3a` |
+| A session that recovers does not hide the failure of another one | `2b1340f` | 2026-12-29 | done `a794e3a` |
+| The ntfy text in Settings no longer says that ntfy is one of the only requests | `2b1340f` | 2026-12-29 | done `c672167` |
+| The other texts (help, Setup, General) name everything that uses the network | `2b1340f` | 2026-12-29 | no answer yet |
+| Only commands in the form the app writes count as its own hook or status line; settings that cannot be read are left alone | `a0504c3` | 2026-12-29 | no answer yet |
+| Two profiles on one folder: removing the hooks under either name brings back the status line | `a0504c3` | 2026-12-29 | no answer yet |
+| Runs from an open session after its profile was removed | `bd87d9e` | 2026-12-29 | no answer yet |
+| `alerts status` shows only the start of the ntfy topic | `bd87d9e` | 2026-12-29 | no answer yet |
