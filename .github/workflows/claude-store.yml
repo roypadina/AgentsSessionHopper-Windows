@@ -1,0 +1,23 @@
+name: Claude store
+
+# By hand, when Claude Code changes: where its Windows version keeps sign-ins (Scripts/claude-store). No real account, no secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The official Claude Code
+        shell: pwsh
+        run: Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression
+      - name: Look
+        shell: pwsh
+        run: ./Scripts/claude-store/look.ps1 -Claude "$env:USERPROFILE\.local\bin\claude.exe" -Out "$env:RUNNER_TEMP\claude-store"
