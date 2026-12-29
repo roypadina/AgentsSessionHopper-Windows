@@ -36,6 +36,7 @@ internal static class Program
                 }
             }
         }
+        if (args.Length < 2) failed += WindowRooms.Check(folder);
         return failed;
     }
 }
