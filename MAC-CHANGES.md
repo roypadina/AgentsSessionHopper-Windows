@@ -20,9 +20,10 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Settings that cannot be read are named at the start, and no usage data is sent then | `2b1340f` | 2026-12-29 | done `a794e3a` |
 | A session that recovers does not hide the failure of another one | `2b1340f` | 2026-12-29 | done `a794e3a` |
 | The ntfy text in Settings no longer says that ntfy is one of the only requests | `2b1340f` | 2026-12-29 | done `c672167` |
-| The other texts (help, Setup, General) name everything that uses the network | `2b1340f` | 2026-12-29 | no answer yet |
-| Only commands in the form the app writes count as its own hook or status line; settings that cannot be read are left alone | `a0504c3` | 2026-12-29 | no answer yet |
-| Two profiles on one folder: removing the hooks under either name brings back the status line | `a0504c3` | 2026-12-29 | no answer yet |
-| Runs from an open session after its profile was removed | `bd87d9e` | 2026-12-29 | no answer yet |
-| `alerts status` shows only the start of the ntfy topic | `bd87d9e` | 2026-12-29 | no answer yet |
+| The other texts (help, Setup, General) name everything that uses the network | `2b1340f`, `2ad3343` | 2026-12-29 | done `5ca6e6f` |
+| Only commands in the form the app writes count as its own hook or status line; settings that cannot be read are left alone | `a0504c3` | 2026-12-29 | done `5ca6e6f` |
+| Two profiles on one folder: removing the hooks under either name brings back the status line | `a0504c3` | 2026-12-29 | done `5ca6e6f` |
+| Runs from an open session after its profile was removed | `bd87d9e` | 2026-12-29 | done `5ca6e6f` |
+| `alerts status` shows only the start of the ntfy topic | `bd87d9e` | 2026-12-29 | done `5ca6e6f` |
+| Version 1.34.2 and a new picture of the Alerts page | `1d10e43`, `4d243ac` | 2026-12-29 | not for Windows: the release of the Mac app and its picture |
 | A typed report (bug or feature request) is back after a quit, an update or a crash | `e3e5469` | 2026-12-29 | no answer yet |
