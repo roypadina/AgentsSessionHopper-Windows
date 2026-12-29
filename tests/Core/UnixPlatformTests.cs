@@ -231,7 +231,7 @@ public sealed class UnixPlatformTests : IDisposable
     [Fact]
     public void ATerminalChildSharesOurGroupAndHasItsExitCode()
     {
-        var c = Sh($"ps -o pgid= -p $$ > '{At("group")}'; printf %s \"$X\" > '{At("x")}'; exit 7");
+        var c = Sh($"sleep 0.3; ps -o pgid= -p $$ > '{At("group")}'; printf %s \"$X\" > '{At("x")}'; exit 7");
         Assert.NotNull(c.StartTime);
         Assert.Equal(7, c.Reap(block: true));
         Assert.Equal(7, c.Reap(block: false));

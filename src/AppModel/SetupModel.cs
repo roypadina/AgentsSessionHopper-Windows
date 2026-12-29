@@ -133,7 +133,7 @@ public sealed class SetupModel : Observable
         Profiles = new(1, "Your profiles", "One Claude Code folder per account. Log each one in with Claude Code's own login.");
         History = new(2, "Share history between profiles", "A conversation can only continue on another profile if they share Claude Code's history folder. Also shared: todo lists, /rewind checkpoints, CLAUDE.md, agents, commands, skills, and Claude Code's list of running sessions (messaging across accounts). Existing folders are moved to a backup and merged, never deleted. Quit sessions on a profile first.");
         Shell = new(app, () => Shell!.On);
-        Tools = new(4, "JetBrains and other tools (optional)", "Tools that ask for a Claude binary path get a program that behaves like `claude` but is supervised. For the VS Code side panel, set the extension's Claude Process Wrapper to the sessionhopper command.",
+        Tools = new(4, "JetBrains and other tools (optional)", "Tools that ask for a Claude binary path get a program that behaves like `claude` but is supervised. For the VS Code side panel, set the extension's Claude Process Wrapper to the path of the CLI in Settings › Command line.",
             () => toolFile);
         Plugin = new(5, "Teach Claude about it", $"Installs the agents-session-hopper skill from github.com/{Setup.Marketplace} into every profile, with Claude Code's own `claude plugin install`. Claude then knows which account it is on, how to switch or hold, and how to pick work back up after a move.");
         Checks = new(6, "Check everything", "Runs the same checks as `sessionhopper doctor`.");
@@ -173,12 +173,12 @@ public sealed class SetupModel : Observable
     public string Title => "Profiles for Claude Code";
     public string Text => "Keep your own Claude accounts side by side, one Claude Code profile each. When one runs low, you are asked whether to continue the conversation on another. Nothing moves until you confirm.";
 
-    /// <summary>Four sentences in a card, each with its sign. The Mac's also name shared MCP logins, bug reports and usage data, which this app does not have.</summary>
+    /// <summary>Four sentences in a card, each with its sign. The Mac's also name shared MCP logins, which this app does not have.</summary>
     public IReadOnlyList<(Symbol Symbol, string Text)> Promises { get; } =
     [
         (Symbol.Check, "Starts the official, unmodified `claude`, one config folder per account."),
         (Symbol.Check, "Never reads your Claude login; it keeps only secrets you give it."),
-        (Symbol.Check, "Makes no network requests of its own (besides ntfy alerts and API-key spend, if you turn them on). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same)."),
+        (Symbol.Check, "Makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off in Settings). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same)."),
         (Symbol.PersonCheck, "Use it only with accounts that are yours, never shared with anyone."),
     ];
 

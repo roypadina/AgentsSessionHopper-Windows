@@ -22,10 +22,10 @@ public sealed class WordsTests
         "Make the profile's folder (Enter)", "Save the name (Enter)", "Open it in the browser",
         // Windows setup, reports and beta label.
         "Send a bug report", "Send a feature request", "Beta",
-        "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check you allow, and anonymous usage data you can switch off, and the bug reports you send) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
-        "Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the only requests the app sends by itself besides API-key spend, and only while a topic is set. Clear the topic to turn ntfy off. Press Return to store the token in the Keychain.",
+        "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off below) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
+        "Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the app talks to it only while a topic is set. Clear the topic to turn ntfy off. Press Return to store the token in the Keychain.",
         "Never reads your Claude login; it keeps only secrets you give it.",
-        "Makes no network requests of its own (besides ntfy alerts and API-key spend, if you turn them on). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same).",
+        "Makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off in Settings). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same).",
         "It never reads your Claude login. The app checks for updates, sends the bug reports you submit and anonymous usage data you can switch off in Settings, and uses the network for any ntfy alerts or API-key spend checks you turn on. A usage refresh or opt-in warm-up runs `claude`. Use it only with accounts that are yours.",
         // The wrapper instead of an alias, a program instead of a link.
         "Run sessionhopper instead of claude, or let Setup make claude start it. Near a limit you are asked whether to continue on another profile. Nothing moves until you confirm.",
@@ -33,7 +33,7 @@ public sealed class WordsTests
         "Every new terminal then starts AgentsSessionHopper when you type `claude`. Only sessions started this way can move; restart open ones once. Without it, start sessions with `sessionhopper`.",
         "Turn on", "Turn off", "Make these changes", "Put everything back as it was", "Looking at your terminals…",
         "JetBrains and other tools (optional)",
-        "Tools that ask for a Claude binary path get a program that behaves like `claude` but is supervised. For the VS Code side panel, set the extension's Claude Process Wrapper to the sessionhopper command.",
+        "Tools that ask for a Claude binary path get a program that behaves like `claude` but is supervised. For the VS Code side panel, set the extension's Claude Process Wrapper to the path of the CLI in Settings › Command line.",
         "Make the file", "Make the program at this path", "Copy the path",
         "With \"claude in every terminal\" on, new terminals know `sessionhopper` by its name. Without it, use the whole path, as below; in PowerShell put `&` in front.",
         "claude in every terminal", "Open Setup…", "Turn it on or off in the setup window",

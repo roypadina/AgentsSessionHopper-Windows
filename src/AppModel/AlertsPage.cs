@@ -35,7 +35,7 @@ public sealed class AlertsPage : SettingsPage
         Restore = new("", new Press("Restore Defaults", "Every case back to its own style", () => ChangeStyles(_ => new(StringComparer.Ordinal)),
             () => Order.Any(k => StyleOf(k) != k.DefaultStyle)));
 
-        ntfy = new("ntfy", $"Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the only requests the app sends by itself besides API-key spend, and only while a topic is set. Clear the topic to turn ntfy off. Press {AppWords.Return} to store the token in the {Words.Keychain}.",
+        ntfy = new("ntfy", $"Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the app talks to it only while a topic is set. Clear the topic to turn ntfy off. Press {AppWords.Return} to store the token in the {Words.Keychain}.",
             Server, Topic, Token, Test);
         styles = new("Pop-up Style", $"Handoff shows the session and the accounts it moves between, with their usage; with no room, every reset time. Hairline is a flat card, Capsule a one-line pill and Island a small tab {(Words.Computer == "PC" ? "at the top edge of the screen" : "under the menu bar")}. Capsule and Island stay small until you point at or click them; critical alerts always open fully. The question whether to move a session uses the style of its case. Two or more alerts at once arrive as one group: click a row to open it (or keep every row open), and at-limit and no-room rows start open. Moved, warm-up and test alerts close by themselves after 12 seconds.",
             () => [GroupRows, .. Styles, Restore]);

@@ -10,8 +10,6 @@ namespace SessionHopper.App.Screens;
 /// <summary>What the Settings window shows: the pages beside the sidebar.</summary>
 internal static class SettingsView
 {
-    internal const string UsageNever = "Never profile names, folders, keys, prompts or ntfy topics.";
-
     internal static FrameworkElement Make(SettingsModel model, Func<PDGroup?[]>? generalGroups = null, Updater? updater = null)
     {
         PDSettings? settings = null;

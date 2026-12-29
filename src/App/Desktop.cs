@@ -127,7 +127,7 @@ internal sealed class Desktop : IOutside, IDisposable
     {
         var model = app.Settings;
         var window = new PDWindow(model.Page.Title, SettingsView.Make(model,
-            () => [UpdateSettings.Group(kit.Updater), UsageSettings.Group(kit.Usage, SettingsView.UsageNever)], kit.Updater), SettingsModel.Width, 660);
+            () => [UpdateSettings.Group(kit.Updater), UsageSettings.Group(kit.Usage, UsageFacts.Never)], kit.Updater), SettingsModel.Width, 660);
         if (Place() is Rect bounds)
         {
             var desktop = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,

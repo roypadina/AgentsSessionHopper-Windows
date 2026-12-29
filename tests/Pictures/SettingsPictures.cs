@@ -128,7 +128,7 @@ internal static class SettingsPictures
         using var updater = new Updater(app, store, new(() => null, _ => Task.CompletedTask, () => { }, run => run(), () => TimeSpan.Zero));
         var usage = new UsageData(app, store, 1, () => updater.ForUsageData);
         return SettingsView.Make(world.App.Settings,
-            () => [UpdateSettings.Group(updater), UsageSettings.Group(usage, SettingsView.UsageNever)]);
+            () => [UpdateSettings.Group(updater), UsageSettings.Group(usage, UsageFacts.Never)]);
     }
 
     private static void LongProfiles(SampleWorld world)
