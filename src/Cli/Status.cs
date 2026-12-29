@@ -29,6 +29,7 @@ internal sealed partial class CommandLine
         var s = HopperSnapshot.Load(env.Paths, env.Home, events: 5);
         if (json)
         {
+            s.Config.Alerts.NtfyTopic = s.Config.Alerts.ShortTopic;   // for display: the setting itself is in config.json
             OutJson(s);
             return 0;
         }

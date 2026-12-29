@@ -116,6 +116,10 @@ public sealed class CliTextTests : IDisposable
         Assert.Equal(0, result.Code);
         Assert.Equal($"ntfy: https://example.invalid/{preview}", result.Stdout.Split('\n')[0].TrimEnd('\r'));
         Assert.Empty(result.Stderr);
+        var json = Run(["status", "--json"]);
+        Assert.Equal(0, json.Code);
+        Assert.Equal(preview, JsonNode.Parse(json.Stdout)?["config"]?["alerts"]?["ntfyTopic"]?.GetValue<string>());
+        Assert.Equal(topic, HopperConfig.Load(Paths).Alerts.NtfyTopic);   // the setting stays whole
     }
 
     [Theory]

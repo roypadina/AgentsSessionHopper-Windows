@@ -79,6 +79,18 @@ public sealed record AlertSettings
     public Dictionary<string, Dictionary<string, AlertRule>> Rules { get; set; } = new(StringComparer.Ordinal);
     public const string EveryProfile = "*";
 
+    /// <summary>What a command shows of the topic: at most its first 4 characters. On ntfy.sh the name is the only lock.</summary>
+    [JsonIgnore]
+    public string? ShortTopic
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(NtfyTopic)) return NtfyTopic;
+            var text = new StringInfo(NtfyTopic);
+            return text.SubstringByTextElements(0, Math.Min(4, text.LengthInTextElements / 2)) + "…";
+        }
+    }
+
     [JsonIgnore]
     public bool NtfyOn => !string.IsNullOrEmpty(NtfyServer) && !string.IsNullOrEmpty(NtfyTopic);
 
