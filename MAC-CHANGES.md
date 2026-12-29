@@ -28,3 +28,4 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Version 1.34.2 and a new picture of the Alerts page | `1d10e43`, `4d243ac` | 2026-12-29 | not for Windows: the release of the Mac app and its picture |
 | A typed report (bug or feature request) is back after a quit, an update or a crash | `e3e5469` | 2026-12-29 | done `3ff4815` |
 | `status --json` shows only the start of the ntfy topic | `acbc778` | 2026-12-29 | done `3e17bd2` |
+| Export and import of the profile list, and `profiles key <name> --remove` | `1353f97`, `f8e4ccb` | 2026-12-30 | done `6928aa5` |
