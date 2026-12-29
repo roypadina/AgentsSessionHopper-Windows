@@ -33,7 +33,7 @@ public sealed class WordsTests
         "JetBrains and other tools (optional)",
         "Tools that ask for a Claude binary path get a program that behaves like `claude` but is supervised. For the VS Code side panel, set the extension's Claude Process Wrapper to the path of the CLI in Settings › Command line.",
         "Make the file", "Make the program at this path", "Copy the path",
-        "With \"claude in every terminal\" on, new terminals know `sessionhopper` by its name. Without it, use the whole path, as below; in PowerShell put `&` in front.",
+        "Open a new terminal and run `sessionhopper` by name. If the terminal cannot find it or finds another copy, use the full path below. In PowerShell put `&` before the quoted path.",
         "claude in every terminal", "Open Setup…", "Turn it on or off in the setup window",
         "Start sessions with `sessionhopper` instead of `claude`. To supervise interactive `claude` commands, turn on the wrapper in setup. Setup shows which terminals it can change. Turn on changes your PATH and, where needed, your shells' files. Turn off puts them back. Open a new terminal after either change.",
         "An IDE",

@@ -41,6 +41,8 @@ public static class Doctor
                 Add(Level.Ok, $"claude: {env.Tilde(claude)} {version}");
         }
         else Add(Level.Fail, "claude not found on PATH. Install Claude Code first.");
+        if (OperatingSystem.IsWindows())
+            checks.Add(CommandPathCheck(ShellPlaces.RegistryOnly(env), StandingProgram.At(env.Paths.Root)));
 
         if (env.StaleClaudeBin is { } bad)
         {
@@ -332,6 +334,17 @@ public static class Doctor
 
     internal static IEnumerable<Check> NewShellChecks(HopperEnvironment env, IReadOnlyList<(string Shell, string Path)> found) =>
         found.Select(result => new Check(Level.Info, $"{result.Shell}: a new terminal starts {env.Tilde(result.Path)}"));
+
+    internal static Check CommandPathCheck(ShellPlaces places, string program)
+    {
+        var found = WindowsShellSetup.FindCommand(places);
+        var fallback = File.Exists(program) ? $"Run \"{program}\" by its full path, with & in front in PowerShell."
+            : "Open AgentsSessionHopper to set up the command, then open a new terminal.";
+        if (found is null) return new(Level.Warn, $"sessionhopper: a new terminal cannot find it on PATH. {fallback}");
+        if (WindowsShellSetup.IsFolder(found, program) || WindowsShellSetup.IsFolder(found, WindowsShellSetup.CommandPath(program)))
+            return new(Level.Ok, $"sessionhopper: a new terminal finds AgentsSessionHopper at {found}");
+        return new(Level.Warn, $"sessionhopper: a new terminal finds another command at {found}. {fallback}");
+    }
 
     private static bool SameFolder(string one, string other)
     {

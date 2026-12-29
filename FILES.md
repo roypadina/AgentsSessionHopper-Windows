@@ -38,3 +38,4 @@ the status line of every session (one process per call), the command line, the a
 | `report-draft.json` | app | app | Windows only: the bug report or feature request that is typed and not sent. Gone when it is sent or cleared |
 | `kit.json`, `Updates/`, `setup.json` | app; the setup writes `setup.json` once | app | Windows only: what updates, guide, cards and usage data remember, a downloaded update, and the choice about usage data made in the setup |
 | `shell-setup.json` | command line, app | command line, app | Windows only: PATH and the shells' files as they were before the setup. Written before anything is changed, removed when all is back. Under `.shell-setup.lock` |
+| `command-path.json` | app, uninstaller | app, uninstaller | Windows only: records whether the app added its command folder to the user's PATH. Removed on uninstall. Under `.shell-setup.lock` |

@@ -109,6 +109,56 @@ public sealed class StandingProgramTests : IDisposable
         Assert.Equal(["sessionhopper.exe"], Files());
     }
 
+    [Fact]
+    public void UninstallTakesTheCommandOffPathEvenWhenAnOpenSessionKeepsIt()
+    {
+        RawValue? path = null;
+        var places = new ShellPlaces
+        {
+            Program = Program, StateDir = State, MachinePath = "", PathExt = ".EXE",
+            PowerShells = [], BashHome = null, ReadPath = () => path, WritePath = next => path = next,
+        };
+        StandingProgram.Place(Shipped("one"), State, places);
+        Assert.Equal(Bin, path!.String);
+        var paths = new StatePaths(State);
+        FileIO.Encode(new SessionRecord("a", "a", Environment.ProcessId, Environment.ProcessId, "work", root, "a"), paths.Session("a").Record);
+        WindowsShellSetup.RemoveCommandPath(places);
+        Assert.False(StandingProgram.Remove(paths));
+        Assert.Null(path);
+        Assert.False(File.Exists(places.CommandRecord));
+        Assert.Equal(["sessionhopper.exe"], Files());
+
+        StandingProgram.Place(Shipped("one"), State, places);
+        Assert.Equal(Bin, path!.String);
+    }
+
+    [Fact]
+    public void AForeignProgramOrLinkedBinIsNotRegistered()
+    {
+        StandingProgram.Place(Shipped("one"), State);
+        var foreign = Path.Combine(Bin, "other.exe");
+        File.WriteAllText(foreign, "theirs");
+        Assert.False(StandingProgram.CanRegister(Program, State));
+        File.Delete(foreign);
+        Assert.True(StandingProgram.CanRegister(Program, State));
+
+        var tools = Path.Combine(root, "tools");
+        Directory.Move(Bin, tools);
+        Os.Files.LinkFolder(Bin, tools);
+        Assert.False(StandingProgram.CanRegister(Program, State));
+    }
+
+    [Fact]
+    public void RedirectedStateIsIneligibleEvenWithTheUsualHome()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var usual = HopperEnvironment.DefaultStateDir();
+        Assert.True(StandingProgram.UsesDefaultState(new HopperEnvironment(home, usual, Program)));
+        Assert.False(StandingProgram.UsesDefaultState(new HopperEnvironment(home, State, Program)));
+        Assert.False(StandingProgram.UsesDefaultState(new HopperEnvironment(home, usual, Program,
+            vars: new Dictionary<string, string> { ["SESSIONHOPPER_STATE_DIR"] = usual })));
+    }
+
     /// <summary>Taken for the user's own <c>claude</c> it would start itself without end, also when the caller is the copy in the program folder.</summary>
     [Fact]
     public void ItIsNeverTheUsersOwnClaude()

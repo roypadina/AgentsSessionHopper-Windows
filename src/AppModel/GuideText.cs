@@ -11,7 +11,7 @@ internal sealed record GuideText(string Id, string Title, string Text, string Pi
             "Each of your own accounts gets its own Claude Code folder, logged in with Claude Code's own login. Run Setup Again… in Settings › General finds or adds them. Settings › Profiles lists them.",
             "Settings, Profiles: Personal, Work and Team, each with its folder and logged in."),
         new("start", "Start Claude Code with sessionhopper",
-            "Run sessionhopper instead of claude, or let Setup make claude start it. Only sessions started this way can move to another profile.",
+            "Open a new terminal and type sessionhopper to start a session that can move to another profile. If the command is missing, copy the full path from Settings › Command line. In PowerShell put & before the quoted path. The optional wrapper lets you start movable sessions by typing claude.",
             "A terminal: sessionhopper starts on personal at 42%, and sessionhopper -P work starts on work."),
         new("confirm", "You are asked before a move",
             "Near a profile's limit, 85% by default, a pop-up asks whether to go on with another profile. Confirm, and it moves when the turn ends. Settings › Hand-off can turn the question off. The VS Code side panel moves by itself at a limit.",

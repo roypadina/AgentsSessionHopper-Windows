@@ -43,9 +43,12 @@ limits.
 
 ## The `sessionhopper` command
 
-With terminal setup on, open a new terminal and run `sessionhopper` by name.
-Otherwise, copy its full path from **Settings → Command line**. In PowerShell
-put `&` before the quoted path.
+Open AgentsSessionHopper once, then open a new terminal and run `sessionhopper`
+by name. The tray app adds its command folder to the end of your Windows user
+PATH independently of the optional Claude wrapper. You can remove that entry
+from PATH if you prefer. If the command is missing or the terminal finds another
+copy, copy the full path from **Settings → Command line**. In PowerShell put
+`&` before the quoted path.
 
 - `sessionhopper` starts a session on the first profile with room.
 - `sessionhopper -P work` starts with the profile named `work` if it has room.
@@ -79,7 +82,8 @@ and its settings.
 
 To remove the app, go to **Windows Settings → Apps → Installed apps**, find
 **AgentsSessionHopper**, and choose **Uninstall**. Uninstall removes the optional
-wrapper, installed hooks and start-at-sign-in entry. Settings and saved data
+wrapper, the command's PATH entry if the app added it, installed hooks and the
+start-at-sign-in entry. Settings and saved data
 stay in `%LOCALAPPDATA%\AgentsSessionHopper` unless you choose to delete them.
 Claude Code profiles and conversation history in those profiles stay. Windows may
 clean up program files still in use at the next sign-in.

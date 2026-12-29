@@ -9,11 +9,21 @@ internal static class StandingProgram
 {
     internal static string At(string stateDir) => Path.Combine(stateDir, "bin", "sessionhopper.exe");
 
+    internal static void PlaceForApp(string shipped, HopperEnvironment env)
+    {
+        var places = OperatingSystem.IsWindows() && UsesDefaultState(env)
+            ? ShellPlaces.RegistryOnly(env) with { Program = At(env.Paths.Root) } : null;
+        Place(shipped, env.Paths.Root, places);
+    }
+
+    internal static bool UsesDefaultState(HopperEnvironment env) =>
+        !env.Vars.ContainsKey("SESSIONHOPPER_STATE_DIR") && WindowsShellSetup.IsFolder(env.Paths.Root, HopperEnvironment.DefaultStateDir());
+
     /// <summary>
     /// Makes it, and the names the user's terminals or tools use, the same as <paramref name="shipped"/>. What runs from the old one goes on.
     /// False: nothing to do. When it fails, the old one is still in its place.
     /// </summary>
-    internal static bool Place(string shipped, string stateDir)
+    internal static bool Place(string shipped, string stateDir, ShellPlaces? places = null)
     {
         var program = At(stateDir);
         using var held = Os.Files.Lock(LockFile(stateDir));
@@ -25,7 +35,34 @@ internal static class StandingProgram
         if (changed) WindowsShellSetup.Swap(program, next => File.Copy(shipped, next));
         // Only when the user has turned something on that needs them.
         if (IsOwnFolder(Path.GetDirectoryName(WindowsShellSetup.ShimPath(program))!)) changed |= WindowsShellSetup.PlaceShims(program);
+        if (places is { Refused: null } && !Os.Files.Exists(places.CommandRecord)
+            && CanRegister(program, stateDir) && HasShippedBytes(program, shipped))
+            WindowsShellSetup.AddCommandPath(places);
         return changed;
+    }
+
+    internal static bool CanRegister(string program, string stateDir)
+    {
+        var bin = Path.GetDirectoryName(program)!;
+        if (!IsOwnFolder(stateDir) || !IsOwnFolder(bin) || !File.Exists(program) || new FileInfo(program).LinkTarget is not null) return false;
+        var leftovers = WindowsShellSetup.Leftovers(program).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Directory.EnumerateFileSystemEntries(bin).All(entry => WindowsShellSetup.IsFolder(entry, program)
+            || (Path.GetFileName(entry).Equals("shim", StringComparison.OrdinalIgnoreCase) && IsOwnFolder(entry))
+            || leftovers.Contains(entry));
+    }
+
+    private static bool HasShippedBytes(string program, string shipped)
+    {
+        using var installed = File.OpenRead(program);
+        using var source = File.OpenRead(shipped);
+        Span<byte> a = stackalloc byte[8192], b = stackalloc byte[8192];
+        if (installed.Length != source.Length) return false;
+        for (int count; (count = installed.ReadAtLeast(a, a.Length, throwOnEndOfStream: false)) > 0;)
+        {
+            source.ReadExactly(b[..count]);
+            if (!a[..count].SequenceEqual(b[..count])) return false;
+        }
+        return true;
     }
 
     /// <summary>

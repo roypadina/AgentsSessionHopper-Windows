@@ -394,7 +394,7 @@ public static partial class Setup
         void Try(string what, Func<IEnumerable<string>> remove)
         {
             try { foreach (var line in remove()) say(line); }
-            catch (Exception e) when (FileIO.IsFileError(e)) { problem($"{what}: {e.Message}"); all = false; }
+            catch (Exception e) when (FileIO.IsFileError(e) || e is System.Security.SecurityException) { problem($"{what}: {e.Message}"); all = false; }
         }
         // Also in folders that were taken off the list: their hooks are still there. A broken list must not keep the user from uninstalling.
         List<Profile> listed = [];
@@ -404,7 +404,14 @@ public static partial class Setup
         foreach (var profile in profiles)
             Try(profile.Name, () => HookInstaller.HasTraces(profile) ? HookInstaller.Uninstall(profile, env) : []);
         // Asked once: every PowerShell may take its time to answer, and the uninstaller waits a minute for all of this.
-        if (Os.Processes is WindowsProcesses && Places(env) is { Refused: null } places) Try("terminals", () => WindowsShellSetup.Remove(places, keepProgram));
+        if (Os.Processes is WindowsProcesses)
+            Try("terminals", () => Places(env) is { Refused: null } places ? WindowsShellSetup.Remove(places, keepProgram) : []);
+        if (OperatingSystem.IsWindows() && StandingProgram.UsesDefaultState(env))
+            Try("the sessionhopper entry in PATH", () =>
+            {
+                WindowsShellSetup.RemoveCommandPath(ShellPlaces.RegistryOnly(env) with { Program = StandingProgram.At(env.Paths.Root) });
+                return [];
+            });
         return all;
     }
 

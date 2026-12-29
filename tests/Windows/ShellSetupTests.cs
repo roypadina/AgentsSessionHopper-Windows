@@ -184,6 +184,147 @@ public sealed class ShellSetupTests : IDisposable
         Assert.False(Path.Exists(Path.GetDirectoryName(Shim)));
     }
 
+    [Theory]
+    [MemberData(nameof(Paths))]
+    public void TheCommandSurvivesWrapperTogglesAndUninstallRestoresPath(int kind, string? old)
+    {
+        foreach (var upgrade in new[] { false, true })
+        {
+            UserPath = old is null ? null : RawValue.Of(old, kind);
+            var original = UserPath;
+            var p = Places();
+            if (upgrade) WindowsShellSetup.Install(p);
+            RegisterCommand(p);
+            var commandPath = string.IsNullOrEmpty(old) ? App : old + ";" + App;
+            var expected = RawValue.Of(commandPath, original?.Kind ?? RawValue.ExpandingText);
+            Assert.Equal(upgrade, File.Exists(Record));
+            Assert.Equal(upgrade ? Command : Program, WindowsShellSetup.FindCommand(p));
+
+            for (int round = 0; round < 3; round++)
+            {
+                if (!upgrade || round != 0) WindowsShellSetup.Install(p);
+                Assert.Equal(p.ShimDir + ";" + commandPath, UserPath!.String);
+                Assert.Equal(expected.Kind, UserPath.Kind);
+                WindowsShellSetup.Remove(p);
+                Assert.True(RawValue.Same(expected, UserPath));
+            }
+
+            if (upgrade) WindowsShellSetup.Install(p);
+            WindowsShellSetup.Remove(p, keepProgram: true);
+            WindowsShellSetup.RemoveCommandPath(p);
+            Assert.True(RawValue.Same(original, UserPath));
+            Assert.False(File.Exists(p.CommandRecord));
+            RegisterCommand(p);
+            Assert.True(RawValue.Same(expected, UserPath));
+            WindowsShellSetup.RemoveCommandPath(p);
+        }
+    }
+
+    [Fact]
+    public void AnEditedWrapperPathKeepsItsOldRecordAndForeignEntries()
+    {
+        var p = Places();
+        WindowsShellSetup.Install(p);
+        var before = File.ReadAllText(Record);
+        var foreign = @"C:\New app;;%SystemRoot%\System32;";
+        UserPath = RawValue.Of(p.ShimDir + ";" + foreign, RawValue.ExpandingText);
+        RegisterCommand(p);
+        Assert.Equal(before, File.ReadAllText(Record));
+        WindowsShellSetup.Remove(p, keepProgram: true);
+        Assert.Equal(foreign + ";" + App, UserPath!.String);
+        WindowsShellSetup.RemoveCommandPath(p);
+        Assert.Equal(foreign, UserPath!.String);
+        Assert.True(File.Exists(Program));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryTheUserAlreadyHadOrRemovedIsRespected(bool preexisting)
+    {
+        var p = Places();
+        var original = RawValue.Of(preexisting ? $"\"{App}\\\";C:\\Tools" : @"C:\Tools", RawValue.Text);
+        UserPath = original;
+        RegisterCommand(p);
+        if (!preexisting) UserPath = original;
+        var count = announced;
+        RegisterCommand(p);
+        Assert.True(RawValue.Same(original, UserPath));
+        Assert.Equal(count, announced);
+        WindowsShellSetup.Install(p);
+        WindowsShellSetup.Remove(p);
+        WindowsShellSetup.RemoveCommandPath(p);
+        Assert.True(RawValue.Same(original, UserPath));
+        Assert.False(File.Exists(p.CommandRecord));
+    }
+
+    [Fact]
+    public void TheCommandPathSkipsTestHomesAndUnknownKinds()
+    {
+        var p = Places();
+        UserPath = new(3, [1, 2, 3]);
+        RegisterCommand(p);
+        Assert.Equal(new byte[] { 1, 2, 3 }, UserPath!.Data);
+        UserPath = null;
+        RegisterCommand(p with { Refused = "test home" });
+        Assert.Null(UserPath);
+        Assert.False(File.Exists(p.CommandRecord));
+        Assert.Equal(0, announced);
+    }
+
+    [Fact]
+    public void UninstallRetriesAFailedWriteAndRemovesOnlyTheAppendedEntry()
+    {
+        var p = Places();
+        UserPath = RawValue.Of(@"C:\Tools", RawValue.Text);
+        RegisterCommand(p);
+        var edited = $"{UserPath!.String};\"{App}\";C:\\Other";
+        UserPath = RawValue.Of(edited, RawValue.Text);
+        var denied = p with { WritePath = _ => throw new IOException("PATH is busy") };
+        Assert.Throws<IOException>(() => WindowsShellSetup.RemoveCommandPath(denied));
+        Assert.True(File.Exists(p.CommandRecord));
+        Assert.Equal(edited, UserPath!.String);
+        WindowsShellSetup.RemoveCommandPath(p);
+        Assert.Equal($"C:\\Tools;\"{App}\";C:\\Other", UserPath!.String);
+        Assert.False(File.Exists(p.CommandRecord));
+    }
+
+    [Fact]
+    public void AFailedAppendLeavesTheWrapperRecordAndCanBeRetried()
+    {
+        var p = Places();
+        WindowsShellSetup.Install(p);
+        var original = UserPath;
+        var record = File.ReadAllText(Record);
+        Assert.Throws<IOException>(() => RegisterCommand(p with { WritePath = _ => throw new IOException("PATH is busy") }));
+        Assert.True(RawValue.Same(original, UserPath));
+        Assert.Equal(record, File.ReadAllText(Record));
+        Assert.False(File.Exists(p.CommandRecord));
+        RegisterCommand(p);
+        WindowsShellSetup.Remove(p);
+        Assert.Equal(App, UserPath!.String);
+    }
+
+    [Fact]
+    public void DiagnosticsDistinguishMissingOurCommandAndAShadowingCommand()
+    {
+        var p = Places();
+        Assert.Contains("cannot find it on PATH", Doctor.CommandPathCheck(p, Program).Message);
+        RegisterCommand(p);
+        Assert.Equal(Doctor.Level.Ok, Doctor.CommandPathCheck(p, Program).Level);
+        var foreign = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "other bin")).FullName, "sessionhopper.exe");
+        File.WriteAllText(foreign, "the other program");
+        var line = Doctor.CommandPathCheck(p with { MachinePath = Path.GetDirectoryName(foreign)! }, Program);
+        Assert.Equal(Doctor.Level.Warn, line.Level);
+        Assert.Contains($"another command at {foreign}", line.Message);
+    }
+
+    private static void RegisterCommand(ShellPlaces places)
+    {
+        using var held = Os.Files.Lock(StandingProgram.LockFile(places.StateDir));
+        WindowsShellSetup.AddCommandPath(places);
+    }
+
     // MARK: A `claude` in the PATH of the whole PC
 
     public static TheoryData<string, byte[]?, byte[]?> Files()

@@ -20,6 +20,7 @@ internal sealed record RawValue(int Kind, byte[] Data)
         : throw new HopperException("your PATH is stored in a form we do not know, so it is left alone");
 
     internal string Expanded => Kind == ExpandingText ? Environment.ExpandEnvironmentVariables(String) : String;
+    internal bool IsText => Kind is Text or ExpandingText;
 
     internal static bool Same(RawValue? a, RawValue? b) => a is null ? b is null : b is not null && a.Kind == b.Kind && a.Data.AsSpan().SequenceEqual(b.Data);
 }
@@ -55,13 +56,14 @@ internal sealed record ShellPlaces
     internal string Shim => WindowsShellSetup.ShimPath(Program);
     internal string ShimDir => Path.GetDirectoryName(Shim)!;
     internal string Record => Path.Combine(StateDir, "shell-setup.json");
+    internal string CommandRecord => Path.Combine(StateDir, "command-path.json");
 
     [SupportedOSPlatform("windows")]
-    internal static ShellPlaces Real(HopperEnvironment env)
+    internal static ShellPlaces RegistryOnly(HopperEnvironment env)
     {
         const string machine = @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
         var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var places = OnRegistry(Registry.CurrentUser, "Environment", Registry.LocalMachine, machine) with
+        return OnRegistry(Registry.CurrentUser, "Environment", Registry.LocalMachine, machine) with
         {
             Program = WindowsShellSetup.ProgramOf(env.SelfPath),
             StateDir = env.Paths.Root,
@@ -70,11 +72,18 @@ internal sealed record ShellPlaces
             // Set by tests: their home is a test folder, and PATH and the profiles are still the real ones.
             Refused = Os.Files.Same(env.Home, userProfile) ? null : "SESSIONHOPPER_HOME names another home folder, so the terminals of this user are left alone",
         };
+    }
+
+    [SupportedOSPlatform("windows")]
+    internal static ShellPlaces Real(HopperEnvironment env)
+    {
+        var places = RegistryOnly(env);
+        if (places.Refused is not null) return places;
         var bash = Os.Processes.UserShell("", env.Vars).Exe;
         var home = env.Vars.GetValueOrDefault("HOME");
         return places with
         {
-            PowerShells = WindowsShellSetup.AskPowerShells(string.Join(';', places.MachinePath, places.ReadPath()?.Expanded), env.Vars),
+            PowerShells = WindowsShellSetup.AskPowerShells(string.Join(';', places.MachinePath, places.ReadPath() is { IsText: true } path ? path.Expanded : ""), env.Vars),
             BashHome = !Path.GetFileName(bash).Equals("bash.exe", StringComparison.OrdinalIgnoreCase) ? null
                 : home is not null && Path.IsPathFullyQualified(home) && Directory.Exists(home) ? home : env.Home,
         };
@@ -85,7 +94,7 @@ internal sealed record ShellPlaces
     {
         ReadPath = () => WindowsShellSetup.ReadValue(user, userKey, "Path"),
         WritePath = value => WindowsShellSetup.WriteValue(user, userKey, "Path", value),
-        MachinePath = WindowsShellSetup.ReadValue(machine, machineKey, "Path")?.Expanded ?? "",
+        MachinePath = WindowsShellSetup.ReadValue(machine, machineKey, "Path") is { IsText: true } path ? path.Expanded : "",
         Program = "", StateDir = "", PathExt = "", PowerShells = [], BashHome = null,
     };
 }
@@ -214,9 +223,99 @@ internal static unsafe partial class WindowsShellSetup
         return rest.Length == 0 ? folder : folder + ";" + rest;
     }
 
-    internal static string Without(string path, string folder) => string.Join(';', path.Split(';').Where(e => !IsFolder(e, folder)));
+    internal static string Without(string path, string folder, bool lastOnly = false)
+    {
+        var entries = path.Split(';');
+        if (!lastOnly) return string.Join(';', entries.Where(entry => !IsFolder(entry, folder)));
+        // The standalone command appends the exact spelling we saved. Keep aliases for that folder that the user added.
+        var index = Array.LastIndexOf(entries, folder);
+        return index < 0 ? path : string.Join(';', entries.Where((_, i) => i != index));
+    }
 
     private static IEnumerable<string> Folders(string path) => path.Split(';').Select(e => e.Trim().Trim('"')).Where(Path.IsPathFullyQualified);
+
+    private static RawValue Append(RawValue? path, string folder) =>
+        RawValue.Of(path?.String is { Length: > 0 } text ? text + ";" + folder : folder, path?.Kind ?? RawValue.ExpandingText);
+
+    /// <summary>Called with the standing program placed and its shell-setup lock held.</summary>
+    internal static void AddCommandPath(ShellPlaces p)
+    {
+        if (p.Refused is not null || Os.Files.Exists(p.CommandRecord)) return;
+        var seen = p.ReadPath();
+        if (seen is { IsText: false }) return;
+        var folder = Path.GetDirectoryName(p.Program)!;
+        var alreadyThere = (seen?.String ?? "").Split(';').Any(entry => IsFolder(entry, folder));
+        if (alreadyThere)
+        {
+            WriteCommandRecord(p, folder, added: false, null);
+            return;
+        }
+
+        var wrapper = ReadRecord(p);
+        var path = wrapper?.Path;
+        var migrate = path is not null && RawValue.Same(seen, path.After);
+        var next = Append(seen, folder);
+        WriteCommandRecord(p, folder, added: true, migrate ? path!.Before : seen);
+        var migrated = false;
+        try
+        {
+            if (!RawValue.Same(p.ReadPath(), seen)) throw new HopperException("your PATH was changed just now by somebody else; try again");
+            if (migrate)
+            {
+                var updated = wrapper! with { Path = path! with { Before = Append(path!.Before, folder), After = next } };
+                FileIO.Write(updated.Json(), p.Record);
+                migrated = true;
+            }
+            p.WritePath(next);
+        }
+        catch
+        {
+            if (migrated) FileIO.Write(wrapper!.Json(), p.Record);
+            Os.Files.Remove(p.CommandRecord);
+            throw;
+        }
+        p.Announce();
+    }
+
+    private static void WriteCommandRecord(ShellPlaces p, string folder, bool added, RawValue? before)
+    {
+        var record = new JsonObject { ["folder"] = folder, ["added"] = added };
+        if (before is not null)
+        {
+            record["kind"] = before.Kind;
+            record["bytes"] = Convert.ToBase64String(before.Data);
+        }
+        FileIO.Write(record.ToJsonString(CoreJson.Pretty.Options), p.CommandRecord);
+    }
+
+    internal static void RemoveCommandPath(ShellPlaces p)
+    {
+        if (p.Refused is not null || !Os.Files.Exists(p.CommandRecord)) return;
+        using var held = Os.Files.Lock(StandingProgram.LockFile(p.StateDir));
+        if (FileIO.Read(p.CommandRecord) is not { } data) return;
+        var record = FileIO.JsonObject(data);
+        if (FileIO.Str(record, "folder") is not { } folder || !IsFolder(folder, Path.GetDirectoryName(p.Program)!)
+            || FileIO.Bool(record, "added") is not { } added)
+            throw new HopperException("could not read the saved PATH entry");
+        if (added && p.ReadPath() is { } now)
+        {
+            RawValue? before = null;
+            if (FileIO.Num(record, "kind") is RawValue.Text or RawValue.ExpandingText && FileIO.Str(record, "bytes") is { } bytes)
+            {
+                try { before = new((int)FileIO.Num(record, "kind")!.Value, Convert.FromBase64String(bytes)); }
+                catch (FormatException) { throw new HopperException("could not read the saved PATH entry"); }
+            }
+            var rest = Without(now.String, folder, lastOnly: true);
+            if (rest != now.String)
+            {
+                var clean = RawValue.Same(now, Append(before, folder)) ? before : RawValue.Of(rest, now.Kind);
+                if (!RawValue.Same(p.ReadPath(), now)) throw new HopperException("your PATH was changed just now by somebody else; try again");
+                p.WritePath(clean);
+                p.Announce();
+            }
+        }
+        Os.Files.Remove(p.CommandRecord);
+    }
 
     // MARK: What a new terminal finds
 
@@ -238,8 +337,18 @@ internal static unsafe partial class WindowsShellSetup
         // Git for Windows puts the user's own `bin` in front (`/etc/profile.d/env.sh`), and bash knows no PATHEXT.
         if (shell == Bash) (folders, endings) = (folders.Prepend(Path.Combine(p.BashHome!, "bin")), ["", ".exe"]);
         else if (shell != Cmd) endings = endings.Prepend(".ps1");
-        return folders.SelectMany(f => endings.Select(e => Path.Combine(f, "claude" + e.ToLowerInvariant())))
+        return FindOnPath(folders, endings, "claude", shim);
+    }
+
+    private static string? FindOnPath(IEnumerable<string> folders, IEnumerable<string> endings, string name, string? shim = null) =>
+        folders.SelectMany(f => endings.Select(e => Path.Combine(f, name + e.ToLowerInvariant())))
             .FirstOrDefault(f => (shim is not null && IsFolder(f, shim)) || File.Exists(f));
+
+    internal static string? FindCommand(ShellPlaces p)
+    {
+        var user = p.ReadPath();
+        return FindOnPath(Folders(p.MachinePath).Concat(Folders(user is { IsText: true } ? user.Expanded : "")),
+            p.PathExt.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), "sessionhopper");
     }
 
     private static List<Finds> Look(ShellPlaces p, string userPath, string? shim)
@@ -263,7 +372,7 @@ internal static unsafe partial class WindowsShellSetup
     private static string Say(Finds f, ShellPlaces p) => f.Own is { } own ? $"your own claude ({own.File}, line {own.Line})" : Ours(f, p) ? p.Shim : f.OnPath ?? "nothing";
 
     internal static List<(string Shell, string Path)> NewShellFinds(ShellPlaces p) =>
-        [.. Look(p, p.ReadPath()?.Expanded ?? "", null).Select(f => (f.Shell, Say(f, p)))];
+        [.. Look(p, p.ReadPath() is { IsText: true } path ? path.Expanded : "", null).Select(f => (f.Shell, Say(f, p)))];
 
     // MARK: The shells' own files
 
@@ -681,7 +790,7 @@ internal static unsafe partial class WindowsShellSetup
         [p.Shim, CommandPath(p.Program)], true);
 
     private static bool HasTraces(ShellPlaces p) =>
-        p.ReadPath() is { } path && Without(path.String, p.ShimDir) != path.String || OwnFiles(p).Any(HasMark);
+        p.ReadPath() is { IsText: true } path && Without(path.String, p.ShimDir) != path.String || OwnFiles(p).Any(HasMark);
 
     private static IEnumerable<string> OwnFiles(ShellPlaces p) =>
         p.PowerShells.Where(s => s.Profiles.Length > 0).Select(s => s.Profiles[0]).Concat(p.BashHome is { } home ? BashFiles.Select(f => Path.Combine(home, f)) : []);
@@ -720,7 +829,8 @@ internal static unsafe partial class WindowsShellSetup
     [SupportedOSPlatform("windows")]
     internal static RawValue? ReadValue(RegistryKey root, string key, string name)
     {
-        using var k = root.OpenSubKey(key) ?? throw new HopperException($"cannot read {root.Name}\\{key}");
+        using var k = root.OpenSubKey(key);
+        if (k is null) return null;
         // Read as bytes: .NET's own call cuts the end of a text and forgets how it was stored.
         for (var size = 0; ;)
         {
@@ -736,8 +846,9 @@ internal static unsafe partial class WindowsShellSetup
     [SupportedOSPlatform("windows")]
     internal static void WriteValue(RegistryKey root, string key, string name, RawValue? value)
     {
-        using var k = root.OpenSubKey(key, writable: true) ?? throw new HopperException($"cannot change {root.Name}\\{key}");
-        if (value is null) { k.DeleteValue(name, throwOnMissingValue: false); return; }
+        using var k = value is null ? root.OpenSubKey(key, writable: true) : root.CreateSubKey(key);
+        if (value is null) { k?.DeleteValue(name, throwOnMissingValue: false); return; }
+        if (k is null) throw new HopperException($"cannot change {root.Name}\\{key}");
         int result;
         fixed (byte* d = value.Data) result = RegSetValueEx(k.Handle, name, 0, value.Kind, d, value.Data.Length);
         if (result != 0) throw new HopperException($"cannot change {name} in {root.Name}\\{key}: {Marshal.GetPInvokeErrorMessage(result)}");

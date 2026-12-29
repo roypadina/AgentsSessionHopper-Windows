@@ -485,7 +485,7 @@ public sealed class AppModelTests
         var app = new HopperApp(w.Env, new FakeOutside { Now = w.Outside.Now }, new FakeUi(), w.Engine, "new.exe");
         app.Start();
         Assert.Equal("place new.exe", w.Engine.Calls[0]);
-        Assert.StartsWith("The program for your terminals could not be brought up to date (The file is in use).", app.Panel.Banner);
+        Assert.StartsWith("Could not set up the command for your terminals (The file is in use).", app.Panel.Banner);
         app.Stop();
     }
 

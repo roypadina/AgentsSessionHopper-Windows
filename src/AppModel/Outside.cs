@@ -141,7 +141,7 @@ public class Engine
     public virtual ShellPlan PlanShell(HopperEnvironment env) => Setup.PlanShell(env);
     public virtual List<string> InstallShell(HopperEnvironment env) => Setup.InstallShell(env);
     public virtual List<string> RemoveShell(HopperEnvironment env) => Setup.RemoveShell(env);
-    public virtual void PlaceProgram(string shipped, HopperEnvironment env) => Platform.StandingProgram.Place(shipped, env.Paths.Root);
+    public virtual void PlaceProgram(string shipped, HopperEnvironment env) => Platform.StandingProgram.PlaceForApp(shipped, env);
     public virtual string PlaceShim(HopperEnvironment env) => Setup.LinkShim(env.SelfPath, env.Home, env.Paths.Root);
     public virtual List<string> Share(Profile profile, Profile first, bool dryRun) => Setup.Share(profile, first, dryRun);
     public virtual void RunOnWake(HopperEnvironment env) => EventLog.Wake(env.Paths);

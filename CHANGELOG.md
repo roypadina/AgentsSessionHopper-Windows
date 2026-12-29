@@ -16,3 +16,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report a problem or request a feature from About without an account.
 - Choose whether to share anonymous usage data in Settings.
 - `sessionhopper alerts status` and `status --json` show only the start of the ntfy topic. The whole topic is in **Settings → Alerts**.
+- Run `sessionhopper` by name in new terminals after opening the tray app. The command works independently of the optional Claude wrapper.

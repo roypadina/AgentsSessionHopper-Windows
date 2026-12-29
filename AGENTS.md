@@ -20,6 +20,10 @@ against the C# program with a fake `claude`.
 
 Never test against real Claude Code profiles. Use temporary test folders. Every
 real `claude` a test starts must have `DISABLE_UPDATES=1` and its own config folder.
+The Agents workflow runs the published command from Windows PowerShell,
+PowerShell 7, Command Prompt and Git Bash, then checks the Claude plugin in two
+test profiles. With Node.js and Git for Windows installed, run it with
+`pwsh -NoProfile -File tests/Agents/agents.ps1`.
 
 Keep the app generic. Use settings for personal setups and keep personal paths,
 account names and project folders out of code, defaults and docs. Features must

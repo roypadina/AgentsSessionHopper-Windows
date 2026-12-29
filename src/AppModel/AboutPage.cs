@@ -11,7 +11,7 @@ public sealed class CommandLinePage : SettingsPage
         ToolPath = new(() => SessionHopper.Setup.ShimLink(app.Env), app.Copy);
         Groups =
         [
-            new("Command Line", "With \"claude in every terminal\" on, new terminals know `sessionhopper` by its name. Without it, use the whole path, as below; in PowerShell put `&` in front.", Program, ProgramCommand),
+            new("Command Line", "Open a new terminal and run `sessionhopper` by name. If the terminal cannot find it or finds another copy, use the full path below. In PowerShell put `&` before the quoted path.", Program, ProgramCommand),
             new("Use It by Default (Optional)", "Start sessions with `sessionhopper` instead of `claude`. To supervise interactive `claude` commands, turn on the wrapper in setup. Setup shows which terminals it can change. Turn on changes your PATH and, where needed, your shells' files. Turn off puts them back. Open a new terminal after either change.", SetUp),
             new("An IDE", "For an IDE that asks for a Claude binary path, use this path. Turning on the wrapper or choosing Make the file in setup creates it. Commands such as auth, -p and --version still go straight to claude.", ToolPath),
         ];

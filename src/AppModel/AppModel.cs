@@ -307,8 +307,8 @@ public sealed class AppModel : Observable
         var why = Try(() => Engine.PlaceProgram(from, Env));
         ui.Post(() =>
         {
-            ProgramProblem = why is null ? null : $"The program for your terminals could not be brought up to date ({why.TrimEnd('.')}). "
-                + "The one from before goes on working. Open AgentsSessionHopper again to try once more.";
+            ProgramProblem = why is null ? null : $"Could not set up the command for your terminals ({why.TrimEnd('.')}). "
+                + "Open AgentsSessionHopper again to retry.";
             Tell();
         });
     }
