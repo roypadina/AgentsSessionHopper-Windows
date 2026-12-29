@@ -234,7 +234,7 @@ try {
     Assert-That ($uninstall.WaitForExit(10000) -and $uninstall.ExitCode -eq 0) 'Uninstall failed.'
     Assert-That ((Shell-Snapshot) -ceq $before) 'Uninstall did not restore PATH and the shell files.'
     Check-Claude "$fake\claude.exe"
-    Assert-That (-not (Get-ItemPropertyValue -LiteralPath $runKey -Name AgentsSessionHopper -ErrorAction SilentlyContinue)) 'The sign-in entry was left behind.'
+    Assert-That ($null -eq (Get-Item -LiteralPath $runKey).GetValue('AgentsSessionHopper')) 'The sign-in entry was left behind.'
     Assert-That (-not (Test-Path $registry) -and -not (Test-Path $shortcut)) 'The uninstall registration was left behind.'
     Assert-That (-not (Test-Path $install) -or -not (Get-ChildItem -LiteralPath $install -File -Recurse |
         Where-Object Name -NotMatch '^(claude|sessionhopper)\.(exe\.)?old-')) 'Uninstall left program files that were not in use.'
