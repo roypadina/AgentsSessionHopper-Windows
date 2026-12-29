@@ -15,6 +15,7 @@ The first release is being prepared. AgentsSessionHopper requires Windows 11 on 
   restarts Claude Code and resumes the same conversation from shared history.
 - Use the tray panel to see profiles and running sessions, act on move requests,
   or open Settings. By default, the app asks before moving a session.
+  The VS Code side panel moves by itself at a limit.
 - Use the optional shim to supervise interactive `claude` commands in new
   terminals. Commands such as `claude --version` still go to Claude Code.
 - Use Claude Code hooks to track turn boundaries and limit stops. You can also

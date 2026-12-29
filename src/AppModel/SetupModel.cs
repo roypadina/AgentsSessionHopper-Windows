@@ -171,7 +171,7 @@ public sealed class SetupModel : Observable
 
     public string WindowTitle => "Setup";
     public string Title => "Profiles for Claude Code";
-    public string Text => "Keep your own Claude accounts side by side, one Claude Code profile each. When one runs low, you are asked whether to continue the conversation on another. Nothing moves until you confirm.";
+    public string Text => "Keep your own Claude accounts side by side, one Claude Code profile each. When one runs low, you are asked whether to continue the conversation on another. Nothing moves until you confirm, except in the VS Code side panel, which moves by itself at a limit.";
 
     /// <summary>Four sentences in a card, each with its sign. The Mac's also name shared MCP logins, which this app does not have.</summary>
     public IReadOnlyList<(Symbol Symbol, string Text)> Promises { get; } =

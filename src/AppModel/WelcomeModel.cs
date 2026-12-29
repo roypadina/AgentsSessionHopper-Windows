@@ -29,7 +29,7 @@ public sealed class WelcomeModel : Observable
         new(Symbol.TrayWindow, $"AgentsSessionHopper lives in the {Words.MenuBar}.",
             "By default, the icon shows the highest usage among active profiles. Click it for profiles, live sessions and any move waiting for you. Right-click for Settings."),
         new(Symbol.Swap, "Start Claude Code with sessionhopper.",
-            "Run sessionhopper instead of claude, or let Setup make claude start it. Near a limit you are asked whether to continue on another profile. Nothing moves until you confirm."),
+            "Run sessionhopper instead of claude, or let Setup make claude start it. Near a limit you are asked whether to continue on another profile. Nothing moves until you confirm, except in the VS Code side panel, which moves by itself at a limit."),
         new(Symbol.Lock, "Your logins stay yours.",
             "It never reads your Claude login. The app checks for updates, sends the bug reports you submit and anonymous usage data you can switch off in Settings, and uses the network for any ntfy alerts or API-key spend checks you turn on. A usage refresh or opt-in warm-up runs `claude`. Use it only with accounts that are yours."),
         new(Symbol.QuestionCircle, "Icon missing?",
