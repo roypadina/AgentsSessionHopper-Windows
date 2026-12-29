@@ -12,8 +12,8 @@ public sealed class CommandLinePage : SettingsPage
         Groups =
         [
             new("Command Line", "With \"claude in every terminal\" on, new terminals know `sessionhopper` by its name. Without it, use the whole path, as below; in PowerShell put `&` in front.", Program, ProgramCommand),
-            new("Use It by Default (Optional)", "Start sessions with `sessionhopper` instead of `claude`. To make every interactive `claude` a supervised session, turn it on in setup, which first shows what it changes. The app changes your PATH and your shells' files only when you click Turn on there, and Turn off puts everything back.", SetUp),
-            new("An IDE", "For an IDE that asks for a Claude binary path, use this path. The file is made when you turn on `claude` in every terminal, or with Make the file in setup. Subcommands, -p and --version still go straight to claude.", ToolPath),
+            new("Use It by Default (Optional)", "Start sessions with `sessionhopper` instead of `claude`. To supervise interactive `claude` commands, turn on the wrapper in setup. Setup shows which terminals it can change. Turn on changes your PATH and, where needed, your shells' files. Turn off puts them back. Open a new terminal after either change.", SetUp),
+            new("An IDE", "For an IDE that asks for a Claude binary path, use this path. Turning on the wrapper or choosing Make the file in setup creates it. Commands such as auth, -p and --version still go straight to claude.", ToolPath),
         ];
     }
 
@@ -33,12 +33,21 @@ public sealed class AboutPage : SettingsPage
         About = new("About…", "Who made it, and the links", () => Say(AppModel.Do(() => app.Outside.Show(AppWindow.About))));
         Welcome = new("Welcome Guide…", "The first-launch window", () => Say(AppModel.Do(() => app.Outside.Show(AppWindow.Welcome))));
         Support = AboutModel.SupportPress(app, Say, filled: true);
+        Update = AboutModel.UpdatePress(app, Say);
+        Guide = AboutModel.GuidePress(app, Say);
+        ReportIssue = AboutModel.ReportPress(app, Say);
+        RequestFeature = AboutModel.FeaturePress(app, Say);
     }
 
     public string Name => AppWords.App;
     public string Version => $"Version {HopperInfo.Version}";
+    public string Beta => "Beta";
+    public Press Update { get; }
+    public Press Guide { get; }
     public Press About { get; }
     public Press Welcome { get; }
+    public Press ReportIssue { get; }
+    public Press RequestFeature { get; }
     public Press Support { get; }
     public string Disclaimer => HopperInfo.Disclaimer;
 }
@@ -47,7 +56,8 @@ public sealed class AboutPage : SettingsPage
 public sealed class AboutModel : Observable
 {
     internal const string ContributeLink = HopperInfo.Repo + "/blob/main/CONTRIBUTING.md";
-    private const string FeatureLink = HopperInfo.Repo + "/issues/new?template=feature_request.yml";
+    internal const string GuideTitle = "AgentsSessionHopper Guide";
+    internal const string GuideTip = "A short tour of profiles, starting sessions, moves and full plans";
 
     internal AboutModel(AppModel app)
     {
@@ -61,10 +71,28 @@ public sealed class AboutModel : Observable
         Press Link(string title, string tip, string url) => new(title, tip, () => Say(app.OpenLink(url)));
         Support = SupportPress(app, Say, filled: true);
         GitHub = Link("GitHub", "Open the source code in the browser", HopperInfo.Repo);
-        ReportIssue = Link("Report an issue", "Open the issues on GitHub", HopperInfo.Repo + "/issues");
-        RequestFeature = Link("Request a feature", "Open the form on GitHub", FeatureLink);
+        Update = UpdatePress(app, Say);
+        Guide = GuidePress(app, Say);
+        ReportIssue = ReportPress(app, Say);
+        RequestFeature = FeaturePress(app, Say);
         Contribute = Link("Contribute", "How to help, on GitHub", ContributeLink);
     }
+
+    internal static Press UpdatePress(AppModel app, Func<Task<Outcome>, Task<Outcome>> say) =>
+        EntryPress(() => app.Outside.UpdateEntry, "Look for a newer version", say);
+
+    internal static Press GuidePress(AppModel app, Func<Task<Outcome>, Task<Outcome>> say) =>
+        EntryPress(() => app.Outside.GuideEntries.FirstOrDefault(entry => entry.Title == GuideTitle) ?? new(GuideTitle, Enabled: false), GuideTip, say);
+
+    private static Press EntryPress(Func<MenuEntry> entry, string tip, Func<Task<Outcome>, Task<Outcome>> say) =>
+        new(() => entry().Title, () => entry().Tip ?? tip, () => say(AppModel.Do(() => entry().Run?.Invoke())),
+            () => entry() is { Enabled: true, Run: not null });
+
+    internal static Press ReportPress(AppModel app, Func<Task<Outcome>, Task<Outcome>> say) =>
+        new("Report an issue", "Send a bug report", () => say(AppModel.Do(app.Outside.ReportBug)));
+
+    internal static Press FeaturePress(AppModel app, Func<Task<Outcome>, Task<Outcome>> say) =>
+        new("Request a feature", "Send a feature request", () => say(AppModel.Do(app.Outside.RequestFeature)));
 
     internal static Press SupportPress(AppModel app, Func<Task<Outcome>, Task<Outcome>> say, bool filled) =>
         new("Support on Ko-fi ☕", "Open Ko-fi in the browser", () => say(AppModel.Do(app.Outside.OpenSupport)), filled: filled);
@@ -72,6 +100,9 @@ public sealed class AboutModel : Observable
     public string WindowTitle => "About AgentsSessionHopper";
     public string Name => AppWords.App;
     public string Version => $"Version {HopperInfo.Version}";
+    public string Beta => "Beta";
+    public Press Update { get; }
+    public Press Guide { get; }
     public string Text => "Profiles for Claude Code. Keep your own accounts side by side, and when one runs low, continue the conversation on another with one click.";
     public string MadeBy => "Made by Roy Padina";
     public IReadOnlyList<string> MadeByText { get; } =

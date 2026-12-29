@@ -20,6 +20,7 @@ and the report disclosed, with credit unless you prefer otherwise.
 - The terminal shim, shell setup and edits it makes to PATH and shell files.
 - State under `%LOCALAPPDATA%\AgentsSessionHopper`, including files encrypted
   for your Windows account with Windows Data Protection API (DPAPI).
-- Optional ntfy alerts and API-key spend requests to Anthropic and OpenRouter.
+- The Windows setup, update downloads and signature checks for the update feed.
+- Optional ntfy alerts, API-key spend requests, anonymous usage data and reports you send.
 
 See [Privacy](README.md#privacy) for local files and data sent over the network.

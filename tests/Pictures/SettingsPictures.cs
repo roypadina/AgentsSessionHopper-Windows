@@ -1,10 +1,12 @@
 using System.Globalization;
 using System.Windows;
 using PadinaDesign;
+using PadinaKit;
 using SessionHopper;
 using SessionHopper.App;
 using SessionHopper.App.Screens;
 using SessionHopper.App.Tests;
+using SignInStart = SessionHopper.App.SignInStart;
 
 namespace Pictures;
 
@@ -18,6 +20,7 @@ internal static class SettingsPictures
     internal static readonly Picture[] All =
     [
         Page("general", "General", m => m.General),
+        new("settings-general-all", GeneralAll, SettingsModel.Width, Title: "General"),
         Page("hand-off", "Hand-off", m => m.HandOff),
         Page("extra-usage", "Extra Usage", m => m.ExtraUsage, height: WindowHeight),
         Page("warm-up", "Warm-up", m => m.Warmup),
@@ -109,6 +112,24 @@ internal static class SettingsPictures
             }
             finally { model.WindowClosed(); }
         }, SettingsModel.Width, height, title);
+
+    // A tall picture shows the groups below the fold in the regular window.
+    private static FrameworkElement GeneralAll()
+    {
+        using var world = Samples.World();
+        var app = new KitApp
+        {
+            Name = AppWords.App, Slug = KitParts.Slug, Repo = new Uri(HopperInfo.Repo),
+            Version = HopperInfo.Version, DataFolder = world.Env.Paths.Root,
+            UpdateFeed = new Uri("http://127.0.0.1:9/appcast.xml"), UpdateKey = "picture",
+            FeedbackEndpoint = new Uri("http://127.0.0.1:9"),
+        };
+        var store = new KitStore(null);
+        using var updater = new Updater(app, store, new(() => null, _ => Task.CompletedTask, () => { }, run => run(), () => TimeSpan.Zero));
+        var usage = new UsageData(app, store, 1, () => updater.ForUsageData);
+        return SettingsView.Make(world.App.Settings,
+            () => [UpdateSettings.Group(updater), UsageSettings.Group(usage, SettingsView.UsageNever)]);
+    }
 
     private static void LongProfiles(SampleWorld world)
     {

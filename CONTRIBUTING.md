@@ -8,8 +8,8 @@ Bug reports, feature ideas, docs and code are welcome.
 - Be respectful. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Keep changes focused. One logical change per PR, with the smallest diff that solves it.
 - Leave Claude Code's own login, binary and traffic alone. Use its status line and
-  hooks for session usage. Changes that add network calls or read Claude Code's
-  sign-in store will be closed.
+  hooks for session usage. Keep the app's own update, feedback and usage data
+  requests in the shared kit.
 - This repo is public. Keep credentials, account details and personal paths out of
   code, fixtures, screenshots and issues.
 
@@ -34,7 +34,19 @@ Never test against real Claude Code profiles. For manual tries, set
 `SESSIONHOPPER_STATE_DIR` and `SESSIONHOPPER_HOME` to temporary directories and
 `SESSIONHOPPER_CLAUDE_BIN` to a fake Claude Code executable.
 
-See the [install guide](install/README.md) for installing or removing a build.
+Build the setup from PowerShell:
+
+```powershell
+./publish.ps1 -Out artifacts/program
+./external/PadinaDesignSystem/windows/Setup/build-setup.ps1 -Script ./setup.iss -Source artifacts/program -Out artifacts/setup
+```
+
+The output is `artifacts/setup/AgentsSessionHopper-Setup.exe`. See the
+[install instructions](README.md#install-update-and-remove). The **Windows app**
+workflow runs the shared update test and a separate setup test with the wrapper on.
+Its logs are in the `windows-wrapper-logs` artifact. **Test build** accepts a test
+version and optional feed, public key and reporting endpoint. CI also uploads
+`windows-pictures`.
 On a Mac, [Scripts/parity.sh](Scripts/parity.sh) runs the Mac integration tests
 against the C# command.
 
@@ -46,7 +58,7 @@ against the C# command.
 - `tests/Core` and `tests/App` cover engine and app logic. `tests/Windows` tests
   Windows integration and whole sessions in a pseudo console.
 - `external/AgentsSessionHopper` supplies shared test files from the Mac repo.
-- `install` contains the install and uninstall scripts.
+- `setup.iss` uses the Windows setup from `external/PadinaDesignSystem`.
 
 ## Workflow
 

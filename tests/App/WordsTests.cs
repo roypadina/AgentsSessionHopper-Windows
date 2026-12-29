@@ -19,9 +19,10 @@ public sealed class WordsTests
         "\"In use\" means a session runs on it now. The icon has room for one number: the profiles one by one are in its tip, for each profile in use or the ones you choose. Give a profile a short label in Profiles to choose its name there.",
         // Windows' settings, windows and keys.
         "Allow in Startup Apps…", "Open Windows Settings", "Close this window (Enter)", "Close and check the login (Enter)", "Add the profile (Enter)",
-        "Make the profile's folder (Enter)", "Save the name (Enter)", "Open it in the browser", "Open the issues on GitHub",
-        // Windows wording for network requests, sign-in and integration.
-        "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
+        "Make the profile's folder (Enter)", "Save the name (Enter)", "Open it in the browser",
+        // Windows setup, reports and beta label.
+        "Send a bug report", "Send a feature request", "Beta",
+        "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check you allow, and anonymous usage data you can switch off, and the bug reports you send) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
         "Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the only requests the app sends by itself besides API-key spend, and only while a topic is set. Clear the topic to turn ntfy off. Press Return to store the token in the Keychain.",
         "Never reads your Claude login; it keeps only secrets you give it.",
         "Makes no network requests of its own (besides ntfy alerts and API-key spend, if you turn them on). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same).",
@@ -36,9 +37,9 @@ public sealed class WordsTests
         "Make the file", "Make the program at this path", "Copy the path",
         "With \"claude in every terminal\" on, new terminals know `sessionhopper` by its name. Without it, use the whole path, as below; in PowerShell put `&` in front.",
         "claude in every terminal", "Open Setup…", "Turn it on or off in the setup window",
-        "Start sessions with `sessionhopper` instead of `claude`. To make every interactive `claude` a supervised session, turn it on in setup, which first shows what it changes. The app changes your PATH and your shells' files only when you click Turn on there, and Turn off puts everything back.",
+        "Start sessions with `sessionhopper` instead of `claude`. To supervise interactive `claude` commands, turn on the wrapper in setup. Setup shows which terminals it can change. Turn on changes your PATH and, where needed, your shells' files. Turn off puts them back. Open a new terminal after either change.",
         "An IDE",
-        "For an IDE that asks for a Claude binary path, use this path. The file is made when you turn on `claude` in every terminal, or with Make the file in setup. Subcommands, -p and --version still go straight to claude.",
+        "For an IDE that asks for a Claude binary path, use this path. Turning on the wrapper or choosing Make the file in setup creates it. Commands such as auth, -p and --version still go straight to claude.",
     ];
 
     [Fact]

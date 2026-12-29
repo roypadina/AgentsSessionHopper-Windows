@@ -113,7 +113,7 @@ internal sealed class Desktop : IOutside, IDisposable
                 AppWindow.Settings => Settings(),
                 AppWindow.Setup => Setup(),
                 AppWindow.Welcome => Welcome(),
-                AppWindow.About => new PDWindow(app.About.WindowTitle, AboutWindowView.Make(app.About), 400),
+                AppWindow.About => new PDWindow(app.About.WindowTitle, AboutWindowView.Make(app.About, kit.Updater), 400),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
             opened.Add(kind, window);
@@ -126,7 +126,8 @@ internal sealed class Desktop : IOutside, IDisposable
     private PDWindow Settings()
     {
         var model = app.Settings;
-        var window = new PDWindow(model.Page.Title, SettingsView.Make(model), SettingsModel.Width, 660);
+        var window = new PDWindow(model.Page.Title, SettingsView.Make(model,
+            () => [UpdateSettings.Group(kit.Updater), UsageSettings.Group(kit.Usage, SettingsView.UsageNever)], kit.Updater), SettingsModel.Width, 660);
         if (Place() is Rect bounds)
         {
             var desktop = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,

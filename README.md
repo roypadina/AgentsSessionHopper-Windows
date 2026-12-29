@@ -2,8 +2,7 @@
 
 AgentsSessionHopper is a Windows tray app and command that let you continue a Claude Code conversation on another of your accounts.
 
-No download yet. The first release is being prepared. Until then, build it yourself.
-The program is unsigned and has been tested on Windows 11 x64.
+The first release is being prepared. AgentsSessionHopper requires Windows 11 on a 64-bit Intel or AMD PC.
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/roypadina/AgentsSessionHopper-Windows/actions/workflows/ci.yml/badge.svg)](https://github.com/roypadina/AgentsSessionHopper-Windows/actions/workflows/ci.yml)
@@ -54,34 +53,40 @@ put `&` before the quoted path.
 - `sessionhopper switch work --session <id>` requests a move at turn end.
 - `sessionhopper doctor` checks the setup. `sessionhopper --help` lists the commands.
 
-## Build and install
+## Install, update and remove
 
-On macOS, Linux or Windows with Git Bash, use the .NET 10 SDK and run:
+When the first release is ready, download **AgentsSessionHopper-Setup.exe** from
+the [Releases page](https://github.com/roypadina/AgentsSessionHopper-Windows/releases).
+Run it and open **AgentsSessionHopper** from Start. Setup installs for your Windows
+account and leaves the optional terminal wrapper off.
 
-```bash
-git clone --recurse-submodules https://github.com/roypadina/AgentsSessionHopper-Windows.git
-cd AgentsSessionHopper-Windows
-bash Scripts/build.sh artifacts/package
-```
+The setup is unsigned. Windows SmartScreen may say **Windows protected your PC**.
+If you trust the download, choose **More info → Run anyway** when that option is
+available. Smart App Control can block unsigned apps without a **Run anyway**
+option.
 
-The script prints the path to the self-contained `AgentsSessionHopper-win-x64.zip`.
-Extract it on Windows. In PowerShell, from the extracted `AgentsSessionHopper`
-folder, run:
+Use **Settings → General → Software Update** or **Check for Updates…** in About.
+You can also run a newer setup over the existing installation. The tray app
+closes and starts again. Open Claude Code sessions continue with the version that
+started them, and new sessions use the updated command. If the new tray app exits
+with an error during setup's startup check, setup restores the previous version
+and its settings.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-```
+To remove the app, go to **Windows Settings → Apps → Installed apps**, find
+**AgentsSessionHopper**, and choose **Uninstall**. Uninstall removes the optional
+wrapper, installed hooks and start-at-sign-in entry. Settings and saved data
+stay in `%LOCALAPPDATA%\AgentsSessionHopper` unless you choose to delete them.
+Claude Code profiles and conversation history in those profiles stay. Windows may
+clean up program files still in use at the next sign-in.
 
-The installer adds a Start menu entry for your Windows account. See the
-[install guide](install/README.md) for updates and removal and
-[Contributing](CONTRIBUTING.md) for build and test commands.
+An open terminal keeps the PATH and shell settings it started with. Open a new
+terminal after turning the wrapper on or off, or after uninstalling. For building
+from source, see [Contributing](CONTRIBUTING.md).
 
 ## Differences from the Mac app
 
-Windows has a Welcome window and Ko-fi links. The full Guide, What's New,
-automatic support card, feedback form, usage-data reporting and in-app updates
-are unavailable. Shared MCP logins (`mcp share`) are also unavailable.
-After an update, open sessions continue with the program version they started with.
+Shared MCP logins (`mcp share`) are unavailable. On Windows, sessions already
+open during an update keep running with the version they started with.
 
 ## Privacy
 
@@ -102,8 +107,12 @@ After an update, open sessions continue with the program version they started wi
 - **Secrets.** API keys, setup-tokens and optional ntfy secrets you give the app
   go in private files under `secrets` in the data folder. Windows Data
   Protection API (DPAPI) encrypts them for your Windows account.
-- **Usage data and updates.** The app sends no data about how you use it and
-  makes no update checks.
+- **Usage data, updates and reports.** Use **Settings → General** to manage
+  update checks, automatic installation and anonymous usage data. A daily usage
+  report uses a random ID and includes app and Windows versions, settings and
+  counts. It never includes profile names, folders, keys, prompts or ntfy topics.
+  Turning it off deletes the ID. You can send a bug report or feature request from
+  **About** without an account in builds with the reporting service enabled.
 
 ## Source and history
 
@@ -116,10 +125,6 @@ that still held that folder is [`5d25150`](https://github.com/roypadina/AgentsSe
 
 AgentsSessionHopper is independent and has no affiliation with or endorsement
 from Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.
-
-## Support
-
-[Support the project on Ko-fi](https://ko-fi.com/roypadina).
 
 ## License
 

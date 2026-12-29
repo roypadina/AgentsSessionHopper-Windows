@@ -13,13 +13,13 @@ if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then host=$1; shift; else host=${ASH_WIN
 cd "$(dirname "$0")/.."
 
 dotnet build tests/Windows/Windows.Tests.csproj -c Release -r win-x64 --no-self-contained -v q -m:1 --disable-build-servers -clp:ErrorsOnly
-publish=${ASH_PUBLISH:--p:PublishProfile=win}
+publish=${ASH_PUBLISH:--p:PublishProfile=win -p:IncludeNativeLibrariesForSelfExtract=true}
 engine="artifacts/engine-$(printf %s "$publish" | cksum | cut -d" " -f1)"
 # shellcheck disable=SC2086 # several options
 dotnet publish src/Cli $publish -o "$engine/engine" -v q -m:1 --disable-build-servers -clp:ErrorsOnly
 # Another build, for the tests that replace the program while it runs. An older one will do.
 next=artifacts/engine-next
-[ -f "$next/engine-next/sessionhopper.exe" ] || dotnet publish src/Cli -p:PublishProfile=win -p:Version=99.0.0 -p:PublishTrimmed=false -o "$next/engine-next" -v q -m:1 --disable-build-servers -clp:ErrorsOnly
+[ -f "$next/engine-next/sessionhopper.exe" ] || dotnet publish src/Cli -p:PublishProfile=win -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=99.0.0 -p:PublishTrimmed=false -o "$next/engine-next" -v q -m:1 --disable-build-servers -clp:ErrorsOnly
 
 temp=$(ssh "$host" 'echo %TEMP%' | tr -d '\r')
 case "$temp" in [A-Za-z]:\\*) ;; *) echo "no temp folder on $host: $temp" >&2; exit 1;; esac

@@ -183,6 +183,8 @@ public sealed class GeneralPage : SettingsPage
         };
         Setup = new("Profiles, logins and shell", new Press("Run Setup Again…", "Open the setup window", () => AppModel.Do(() => app.Outside.Show(AppWindow.Setup))));
 
+        Guide = new("A short tour of the app", AboutModel.GuidePress(app, Say));
+
         Groups =
         [
             new(null, (string?)null, OpenAtSignIn, Notifications),
@@ -193,9 +195,9 @@ public sealed class GeneralPage : SettingsPage
             new("Keyboard Shortcut", (string?)null, Shortcut),
             new("API-Key Spend", $"Every 15 minutes, on the profile's row in the {Words.MenuBarWindow}. OpenRouter: today and this month (UTC), read with the profile's own key. Anthropic API: the last 30 days, actual cost up to yesterday 00:00 UTC plus an estimate for yesterday and today from token counts; this needs an Admin key of the key's organization (Claude Console → Settings → Admin keys), kept in the {Words.Keychain} and sent only to api.anthropic.com.",
                 SpendLines),
-            // The Mac's text also names what this app does not have: the update check, usage data and bug reports.
-            new("Setup", "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
+            new("Setup", "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check you allow, and anonymous usage data you can switch off, and the bug reports you send) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
                 Setup),
+            new("Guide", (string?)null, Guide),
         ];
     }
 
@@ -213,6 +215,7 @@ public sealed class GeneralPage : SettingsPage
     /// <summary>Shows while no key is stored; else a line with "Remove".</summary>
     public FieldLine AdminKey { get; }
     public ButtonsLine Setup { get; }
+    public ButtonsLine Guide { get; }
 
     private IEnumerable<SettingLine> SpendLines()
     {

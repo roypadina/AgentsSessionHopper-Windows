@@ -47,11 +47,16 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
 - The .NET library only. No packages in `src`.
 - The engine is synchronous, with threads where Swift has threads. No `async` in Core. Never `ConfigureAwait`.
 - `pooled { }` has no C# twin: just run the body.
-- Left out of the first version: `McpShare`. The `mcp` verb answers "not available on Windows yet" with exit code 1, and a config that has
-  `mcpStore` keeps it.
-- `LiveUpdate` stays out: an open session goes on with the program it started with, the next one takes the new. There are no verbs for it here.
-- Terminals, hooks and editors use a copy of the command line outside the program folder (`StandingProgram`, `FILES.md`): the setup moves the program
-  folder aside during an update, and `claude` has to work meanwhile. An older app version can meet a newer copy and the other way round.
+- Terminals, hooks and editors use the command line in `bin` under the data folder
+  (`StandingProgram`, `FILES.md`). Setup moves the program folder aside during an
+  update. An open session keeps running with the version it started with. The
+  tray app brings the command line up to date when it starts.
+
+## Not on Windows
+
+- `McpShare`. The `mcp` verb answers "not available on Windows yet" with exit code
+  1. A config that has `mcpStore` keeps it.
+- `LiveUpdate`, which changes the engine of a running session on the Mac.
 
 ## Values
 

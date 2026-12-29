@@ -3,13 +3,16 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using PadinaDesign;
+using PadinaKit;
 
 namespace SessionHopper.App.Screens;
 
 /// <summary>What the Settings window shows: the pages beside the sidebar.</summary>
 internal static class SettingsView
 {
-    internal static FrameworkElement Make(SettingsModel model)
+    internal const string UsageNever = "Never profile names, folders, keys, prompts or ntfy topics.";
+
+    internal static FrameworkElement Make(SettingsModel model, Func<PDGroup?[]>? generalGroups = null, Updater? updater = null)
     {
         PDSettings? settings = null;
         Window? window = null;
@@ -29,7 +32,7 @@ internal static class SettingsView
                     Keyboard.Focus(focus);
                 }
             });
-        })).ToArray();
+        }, generalGroups, updater)).ToArray();
 
         settings = new PDSettings(pages.Select(view =>
             new PDPage(view.Page.Title, Look.Glyph(view.Page.Symbol), () =>
@@ -63,7 +66,7 @@ internal static class SettingsView
         return settings;
     }
 
-    private sealed class PageView(SettingsPage page, Action<PageView> titlesChanged)
+    private sealed class PageView(SettingsPage page, Action<PageView> titlesChanged, Func<PDGroup?[]>? generalGroups, Updater? updater)
     {
         internal SettingsPage Page { get; } = page;
         internal FrameworkElement Body => body!;
@@ -91,9 +94,11 @@ internal static class SettingsView
         {
             if (Page is ProfilesPage profiles) return (FrameworkElement)ProfilesView.Make(profiles);
             if (Page is LogPage log) return (FrameworkElement)LogView.Make(log);
-            if (Page is AboutPage about) return (FrameworkElement)AboutView.Make(about);
+            if (Page is AboutPage about) return (FrameworkElement)AboutView.Make(about, updater);
             var problem = SettingLines.ProblemText();
-            var content = new PDPane(SettingLines.Groups(Page, () => Page.Groups, () => titlesChanged(this)), problem);
+            var groups = SettingLines.Groups(Page, () => Page.Groups, () => titlesChanged(this));
+            var extra = Page is GeneralPage ? generalGroups?.Invoke() ?? [] : [];
+            var content = new PDPane([groups, .. extra, problem]);
             SettingLines.Watch(content, Page, () => SettingLines.Say(problem, Page.Problem));
             return content;
         }

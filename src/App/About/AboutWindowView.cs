@@ -2,21 +2,24 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PadinaDesign;
+using PadinaKit;
 
 namespace SessionHopper.App.Screens;
 
 /// <summary>What the About window shows.</summary>
 internal static class AboutWindowView
 {
-    internal static FrameworkElement Make(AboutModel model)
+    internal static FrameworkElement Make(AboutModel model, Updater? updater = null)
     {
         var body = PD.V(12,
             new Image { Source = PDLook.AppIcon, Width = 96, Height = 96 },
-            PD.V(2, Center(model.Name, PDFont.Sentence).Heading(1), Center(model.Version, PDFont.Body, PDColor.SecondaryInk)),
+            PD.V(2, Center(model.Name, PDFont.Sentence).Heading(1), AboutView.Version(model.Version, model.Beta, PDFont.Body)),
+            AboutView.UpdateButton(model.Update, updater),
             Center(model.Text, PDFont.Body),
             PD.V(8, [Center(model.MadeBy, PDFont.Title).Heading(2), .. model.MadeByText.Select(t => Center(t, PDFont.Body))]),
             Buttons(model.Support, model.GitHub),
             CenterLink(model.ReportIssue),
+            CenterLink(model.Guide),
             PD.Hairline(),
             PD.V(8, Center(model.HelpTitle, PDFont.Title).Heading(2), Center(model.HelpText, PDFont.Body, PDColor.SecondaryInk),
                 Buttons(model.RequestFeature, model.Contribute)),

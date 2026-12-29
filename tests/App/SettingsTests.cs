@@ -580,12 +580,31 @@ public sealed class SettingsTests
     {
         using var w = Samples.World();
         var a = w.App.Settings.About;
+        Assert.Equal("AgentsSessionHopper Guide", w.App.Settings.General.Guide.Buttons.Single().Title);
         await a.About.Run();
         await a.Welcome.Run();
         await a.Support.Run();
         await w.App.About.ReportIssue.Run();
-        Assert.Equal(["show About", "show Welcome", "link https://ko-fi.com/roypadina", "link https://github.com/roypadina/AgentsSessionHopper-Windows/issues"], w.Outside.Did);
+        await a.RequestFeature.Run();
+        Assert.Equal(["show About", "show Welcome", "link https://ko-fi.com/roypadina",
+            $"link {HopperInfo.Repo}/issues", $"link {HopperInfo.Repo}/issues/new?template=feature_request.yml"], w.Outside.Did);
+        var window = w.App.About;
         Assert.Equal($"Version {HopperInfo.Version}", a.Version);
+        Assert.Equal(a.Version, window.Version);
+        Assert.Equal("Beta", a.Beta);
+        Assert.Equal(a.Beta, window.Beta);
+        Assert.Equal("Check for Updates…", a.Update.Title);
+        Assert.Equal(a.Update.Title, window.Update.Title);
+        Assert.False(a.Update.Enabled);
+        Assert.False(window.Update.Enabled);
+        Assert.Equal(w.App.Settings.General.Guide.Buttons.Single().Title, a.Guide.Title);
+        Assert.Equal(a.Guide.Title, window.Guide.Title);
+        Assert.Equal("Report an issue", a.ReportIssue.Title);
+        Assert.Equal("Send a bug report", window.ReportIssue.Tip);
+        Assert.Equal("Request a feature", window.RequestFeature.Title);
+        Assert.Equal("Send a feature request", a.RequestFeature.Tip);
+        Assert.Single(new[] { a.About, a.Welcome, a.Support, a.Update, a.Guide, a.ReportIssue, a.RequestFeature }, p => p.Filled);
+        Assert.Single(new[] { window.Support, window.GitHub, window.ReportIssue, window.RequestFeature, window.Contribute, window.Update, window.Guide }, p => p.Filled);
         w.Outside.Refuses = "no browser";
         await w.App.About.GitHub.Run();
         Assert.Equal("no browser", w.App.About.Problem);

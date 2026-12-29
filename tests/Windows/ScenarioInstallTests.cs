@@ -195,6 +195,82 @@ public class ScenarioInstallTests
     }
 
     [WindowsFact]
+    public void Real_setup_keeps_two_sessions_open()
+    {
+        var phases = Environment.GetEnvironmentVariable("ASH_WRAPPER_TEST");
+        Assert.SkipUnless(phases is not null, "run by Scripts/test-wrapper.ps1");
+        Assert.True(Environment.GetEnvironmentVariable("CI") == "true");
+        var root = Environment.GetEnvironmentVariable("SESSIONHOPPER_STATE_DIR")!;
+        var program = StandingProgram.At(root);
+        var path = Environment.GetEnvironmentVariable("ASH_WRAPPER_PATH")!;
+        using var t = new TestFolder();
+        t.Program = program;
+        var (env, vars) = Engine.Settings(t, "", [("SESSIONHOPPER_STATE_DIR", root), ("PATH", path),
+            ("SESSIONHOPPER_KILL_GRACE", "3"), ("SESSIONHOPPER_POLL", "0.05")]);
+        env.Paths = new(root);
+        new HopperConfig
+        {
+            Profiles = [new Profile("default", t.DefaultProfile, false), new Profile("two", t.Profile("two"), true)],
+        }.Save(env.Paths);
+        File.WriteAllText(t["scenario"], "launch 1\nboot\nprompt go\nstop\nwait-file after-update 180\nprompt again\nwait-file finish 45\nstop\nlaunch 2\nboot");
+
+        var a = Prompt("claude");
+        var b = Prompt("sessionhopper");
+        t.Until("two idle sessions", () => Sessions.Live(env.Paths) is [_, _] sessions && sessions.All(s =>
+            s.Record.Child > 0 && File.Exists(env.Paths.Session(s.Id).Started) && !File.Exists(env.Paths.Session(s.Id).Busy))
+            && File.Exists(t["hooks.log"]) && File.ReadAllLines(t["hooks.log"]).Count(l => l.EndsWith(" Stop", StringComparison.Ordinal)) == 2);
+        var first = Sessions.Live(env.Paths).ToArray();
+        var originals = first.Select(s => Hold(s.Record)).ToArray();
+
+        Mark("sessions-ready");
+        Wait("updated");
+        foreach (var pair in originals) Check(pair);
+        File.WriteAllText(t["after-update"], "");
+        t.Until("both post-update hooks", () => first.All(s => File.Exists(env.Paths.Session(s.Id).Busy)));
+        var move = Prompt("sessionhopper", "switch", "two", "--session", first[0].Id);
+        t.Until("move requested", () => move.Program.HasExited, console: move);
+        Assert.Equal(0, move.Program.ExitCode);
+        File.WriteAllText(t["finish"], "");
+        t.Until("the session resumed on two", () => Sessions.Live(env.Paths).Any(s =>
+            s.Id == first[0].Id && s.Record.Profile == "two" && s.Record.Child > 0 && s.Record.Child != first[0].Record.Child));
+        var resumed = Sessions.Live(env.Paths).Single(s => s.Id == first[0].Id);
+        Assert.Equal(first[0].Record.Pid, resumed.Record.Pid);
+        var moved = Hold(resumed.Record);
+        Mark("moved");
+
+        Wait("rolled-back");
+        Check(moved);
+        Check(originals[1]);
+        Mark("rollback-checked");
+        Wait("removed");
+        Check(moved);
+        Check(originals[1]);
+        Assert.False(a.Program.HasExited);
+        Assert.False(b.Program.HasExited);
+        TestFolder.Note("Both supervisors and the Claude Code processes they held before uninstall are still running.");
+
+        PseudoConsole Prompt(params string[] args) =>
+            new(t, Path.Combine(Environment.SystemDirectory, "cmd.exe"), ["/d", "/c", .. args], vars);
+        void Mark(string phase) => File.WriteAllText(Path.Combine(phases!, phase), "");
+        void Wait(string phase) => t.Until(phase, () => File.Exists(Path.Combine(phases!, phase)), 110);
+        (NativeProcess Supervisor, NativeProcess Child) Hold(SessionRecord record)
+        {
+            NativeProcess Open(int pid)
+            {
+                var process = Win32.Hold(pid) ?? throw new InvalidOperationException($"Process {pid} exited.");
+                t.Owns(process);
+                return process;
+            }
+            return (Open(record.Pid), Open(record.Child));
+        }
+        static void Check((NativeProcess Supervisor, NativeProcess Child) pair)
+        {
+            Assert.False(pair.Supervisor.HasExited, $"Supervisor {pair.Supervisor.Pid} exited.");
+            Assert.False(pair.Child.HasExited, $"Claude Code {pair.Child.Pid} exited.");
+        }
+    }
+
+    [WindowsFact]
     public void Taken_away_while_a_session_runs_from_it()
     {
         using var i = new Installed(TwoIdle);
