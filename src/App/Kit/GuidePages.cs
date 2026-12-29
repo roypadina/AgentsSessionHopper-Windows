@@ -120,14 +120,22 @@ internal static class GuidePages
             var item = Popups.Item(new AlertRecord(Popups.Raw(kind), profile, title, detail, to),
                 null, now, snapshot.Config, Popups.UsageOf(snapshot));
             var view = PopupView.Make(new(item.Key, kind.DefaultStyle, item.Content, item.PinnedOpen));
+            if (view is Grid room && room.Children[0] is Border card)
+            {
+                // Without the transparent window around it, which is as high as the open pop-up.
+                room.Children.Remove(card);
+                card.Margin = new Thickness(0);
+                view = card;
+            }
             view.HorizontalAlignment = HorizontalAlignment.Left;
+            view.VerticalAlignment = VerticalAlignment.Center;
             var words = V(2, Text(cases, PDFont.Title, wrap: true), Text(kind.DefaultStyle.ToString(), PDFont.Meta, PDColor.SecondaryInk));
             words.Width = 170;
             words.VerticalAlignment = VerticalAlignment.Center;
             return H(12, words, view);
         }
 
-        return V(0,
+        return V(16,
             Row(AlertKind.Switched, "Moves, warnings, limits, no room", "Work → Team", "The session continues on Team.", to: "team"),
             Row(AlertKind.Warmup, "Warm-up", "Warm-up: Personal", "Its 5-hour window started.", profile: "personal"),
             Row(AlertKind.Paid, "Paid usage", "Work → OpenRouter (pay per use)", "The session now runs on OpenRouter, billed per token."));
