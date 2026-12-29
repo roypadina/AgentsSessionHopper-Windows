@@ -33,6 +33,13 @@ public sealed class AppModel : Observable
     public HopperSnapshot Snapshot { get; private set; }
     public HopperConfig Config => Snapshot.Config;
 
+    /// <summary>Give the guide's unstarted app a snapshot without reading the state folder.</summary>
+    internal void ShowSample(HopperSnapshot snapshot, IReadOnlyDictionary<string, bool> loggedIn)
+    {
+        (Snapshot, LoggedIn, Loaded) = (snapshot, loggedIn, true);
+        Tell();
+    }
+
     /// <summary>The state was read once. Before that every screen is empty, which means nothing.</summary>
     public bool Loaded { get; private set; }
 

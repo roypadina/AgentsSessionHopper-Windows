@@ -15,7 +15,7 @@ internal static class WelcomeView
             Text(model.SupportTitle, PDFont.Title, wrap: true),
             Text(model.SupportText, PDFont.Small, PDColor.SecondaryInk, wrap: true)),
             right: new Border { Child = SettingLines.Button(model.Support), VerticalAlignment = VerticalAlignment.Center }.Margin(12, 0, 0, 0)),
-            PDColor.Window, PDRadius.Card, 12, 12, PDColor.Stroke);
+            PDColor.Surface, PDRadius.Card, 12, 12, PDColor.Stroke);
         var icon = new Image { Source = PDLook.AppIcon, Width = 56, Height = 56, VerticalAlignment = VerticalAlignment.Top };
         var heading = Fill(V(4, Text(model.Title, PDFont.Sentence with { Size = 18 }, wrap: true).Heading(1),
             Text(model.Text, PDFont.Body, PDColor.SecondaryInk, wrap: true)), left: icon.Margin(0, 0, 12, 0));
@@ -30,6 +30,8 @@ internal static class WelcomeView
 
         var sheet = new PDSetupSheet("", "", body, [done], leading: setup);
         sheet.Children[0].Visibility = Visibility.Collapsed;
+        ((Border)sheet.Children[1]).Padding = new Thickness(24, 16, 24, 24);
+        ((Border)sheet.Children[^1]).Padding = new Thickness(24, 24, 24, 0);
         SheetKeys(sheet, model.Close);
         return sheet;
     }

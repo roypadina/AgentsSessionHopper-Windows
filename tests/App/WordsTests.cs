@@ -14,20 +14,21 @@ public sealed class WordsTests
     private static readonly string[] WindowsOwn =
     [
         // The number is in the icon, not beside it.
+        "By default, the icon shows the highest usage among active profiles. Click it for profiles, live sessions and any move waiting for you. Right-click for Settings.",
         "Usage in the icon",
         "\"In use\" means a session runs on it now. The icon has room for one number: the profiles one by one are in its tip, for each profile in use or the ones you choose. Give a profile a short label in Profiles to choose its name there.",
         // Windows' settings, windows and keys.
         "Allow in Startup Apps…", "Open Windows Settings", "Close this window (Enter)", "Close and check the login (Enter)", "Add the profile (Enter)",
         "Make the profile's folder (Enter)", "Save the name (Enter)", "Open it in the browser", "Open the issues on GitHub",
-        // No update check, usage data, bug reports and shared MCP logins in this app.
+        // Windows wording for network requests, sign-in and integration.
         "AgentsSessionHopper makes no network requests of its own (besides ntfy alerts and API-key spend you turn on) and never reads your Claude login. Usage comes from what Claude Code shows its own status line; a profile not seen for 6 hours (or every profile, on Refresh) is checked with one tiny `claude -p` on Haiku, a small request on that account; opt-in warm-up sends the same.",
         "Alerts can also go to your phone through ntfy (ntfy.sh or your own server): the only requests the app sends by itself besides API-key spend, and only while a topic is set. Clear the topic to turn ntfy off. Press Return to store the token in the Keychain.",
         "Never reads your Claude login; it keeps only secrets you give it.",
         "Makes no network requests of its own (besides ntfy alerts and API-key spend, if you turn them on). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same).",
-        "It never reads your Claude login and makes no network requests of its own (besides ntfy alerts and API-key spend you turn on) (a usage refresh or opt-in warm-up runs `claude`). Use it only with accounts that are yours.",
+        "It never reads your Claude login. The app checks for updates, sends the bug reports you submit and anonymous usage data you can switch off in Settings, and uses the network for any ntfy alerts or API-key spend checks you turn on. A usage refresh or opt-in warm-up runs `claude`. Use it only with accounts that are yours.",
         // The wrapper instead of an alias, a program instead of a link.
         "Run sessionhopper instead of claude, or let Setup make claude start it. Near a limit you are asked whether to continue on another profile. Nothing moves until you confirm.",
-        "Windows keeps new icons behind the arrow in the taskbar: drag it out to keep it in sight. Open AgentsSessionHopper again from the Start menu to get Settings.",
+        "Open AgentsSessionHopper again from the Start menu to get Settings. Windows can hide the icon behind the taskbar arrow. Drag it out to keep it in sight.",
         "Every new terminal then starts AgentsSessionHopper when you type `claude`. Only sessions started this way can move; restart open ones once. Without it, start sessions with `sessionhopper`.",
         "Turn on", "Turn off", "Make these changes", "Put everything back as it was", "Looking at your terminals…",
         "JetBrains and other tools (optional)",

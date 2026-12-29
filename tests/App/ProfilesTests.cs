@@ -413,6 +413,12 @@ public sealed class SetupTests
     {
         using var w = Samples.Empty();
         var m = w.App.Welcome;
+        Assert.Equal(new[] { Symbol.TrayWindow, Symbol.Swap, Symbol.Lock, Symbol.QuestionCircle }, m.Rows.Select(row => row.Symbol));
+        Assert.Contains("let Setup make claude start it", m.Rows[1].Text);
+        Assert.All(new[] { "updates", "bug reports you submit", "usage data you can switch off in Settings" },
+            text => Assert.Contains(text, m.Rows[2].Text));
+        Assert.False(m.Support.Filled);
+        Assert.True(m.Close.Filled);
         var closed = 0;
         m.Finished += () => closed++;
         await m.SetUp.Run();

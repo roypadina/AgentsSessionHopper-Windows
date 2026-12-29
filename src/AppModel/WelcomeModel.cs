@@ -24,17 +24,16 @@ public sealed class WelcomeModel : Observable
     public string Title => "Welcome to AgentsSessionHopper";
     public string Text => "When one of your Claude accounts hits its usage limit, your work stops mid-task. AgentsSessionHopper keeps your own accounts side by side as profiles and, when you say so, continues the same conversation on another one.";
 
-    /// <summary>Where the Mac's words are about its menu bar, its shell and what this app does not have, these are Windows' own.</summary>
     public IReadOnlyList<WelcomeRow> Rows { get; } =
     [
         new(Symbol.TrayWindow, $"AgentsSessionHopper lives in the {Words.MenuBar}.",
-            "The icon shows your fullest profile's usage. Click it for profiles, live sessions and any move waiting for you. Right-click for Settings."),
+            "By default, the icon shows the highest usage among active profiles. Click it for profiles, live sessions and any move waiting for you. Right-click for Settings."),
         new(Symbol.Swap, "Start Claude Code with sessionhopper.",
             "Run sessionhopper instead of claude, or let Setup make claude start it. Near a limit you are asked whether to continue on another profile. Nothing moves until you confirm."),
         new(Symbol.Lock, "Your logins stay yours.",
-            "It never reads your Claude login and makes no network requests of its own (besides ntfy alerts and API-key spend you turn on) (a usage refresh or opt-in warm-up runs `claude`). Use it only with accounts that are yours."),
+            "It never reads your Claude login. The app checks for updates, sends the bug reports you submit and anonymous usage data you can switch off in Settings, and uses the network for any ntfy alerts or API-key spend checks you turn on. A usage refresh or opt-in warm-up runs `claude`. Use it only with accounts that are yours."),
         new(Symbol.QuestionCircle, "Icon missing?",
-            "Windows keeps new icons behind the arrow in the taskbar: drag it out to keep it in sight. Open AgentsSessionHopper again from the Start menu to get Settings."),
+            "Open AgentsSessionHopper again from the Start menu to get Settings. Windows can hide the icon behind the taskbar arrow. Drag it out to keep it in sight."),
     ];
 
     public SignInLine OpenAtSignIn { get; }
