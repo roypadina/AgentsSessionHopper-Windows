@@ -19,6 +19,7 @@ public static class UsageRefresh
 
     public static (List<string> Lines, bool Ok) Run(IReadOnlyList<Profile> profiles, HopperEnvironment env, Terminator stop)
     {
+        env = Gateway.MarkingCallerToken(env);
         if (Claude.Locate(env) is null) return (["claude not found on PATH"], false);
         var lines = new List<string>();
         var ok = true;

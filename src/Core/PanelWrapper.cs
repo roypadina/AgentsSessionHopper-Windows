@@ -62,6 +62,7 @@ public static class PanelWrapper
 
     public static int Run(HopperEnvironment env, IReadOnlyList<string> args, Action<string> say)
     {
+        env = Gateway.MarkingCallerToken(env);
         var claude = args[0];
         var rest = args.Skip(1).ToList();
         var session = OneShot.SessionID(rest);

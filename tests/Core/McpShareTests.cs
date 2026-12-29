@@ -413,6 +413,25 @@ public sealed class McpShareTests : IDisposable
     }
 
     [Fact]
+    public void TheCallersTokenStaysWithItsProfileWhenTheProfilesAreReordered()
+    {
+        Profile first = WithoutToken("first"), second = WithoutToken("second");
+        new HopperConfig { Profiles = [first, second] }.Save(box.Env.Paths);
+        var caller = With(("CLAUDE_CODE_OAUTH_TOKEN", Token));
+        var env = Gateway.MarkingCallerToken(caller);
+        Assert.False(caller.Vars.ContainsKey(Gateway.TokenOwner));
+        new HopperConfig { Profiles = [second, first] }.Save(box.Env.Paths);
+
+        var other = Claude.AuthEnvironment(second, env);
+        Assert.False(other.ContainsKey("CLAUDE_CODE_OAUTH_TOKEN"));
+        Assert.False(other.ContainsKey(Gateway.TokenOwner));
+        var own = Claude.AuthEnvironment(first, env);
+        Assert.Equal((Token, "first"), (own["CLAUDE_CODE_OAUTH_TOKEN"], own[Gateway.TokenOwner]));
+        // A mark without a token says nothing about the next one.
+        Assert.False(Gateway.MarkingCallerToken(With((Gateway.TokenOwner, "first"))).Vars.ContainsKey(Gateway.TokenOwner));
+    }
+
+    [Fact]
     public void ConfigWithoutTheNewKeysStillLoads()
     {
         Directory.CreateDirectory(box.Env.Paths.Root);

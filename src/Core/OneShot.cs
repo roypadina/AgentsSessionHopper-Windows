@@ -283,6 +283,7 @@ public static class OneShot
 
     public static int Run(HopperEnvironment env, IReadOnlyList<string> prefer, bool only, IReadOnlyList<string> args, InputFeed stdin, Action<string> say)
     {
+        env = Gateway.MarkingCallerToken(env);
         var config = HopperConfig.Load(env.Paths);
         if (config.Profiles.Count == 0)
         {

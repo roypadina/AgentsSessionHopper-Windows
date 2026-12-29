@@ -123,7 +123,7 @@ public sealed class Supervisor
 
     public Supervisor(HopperEnvironment env, LaunchOptions options, Action<string> say)
     {
-        this.env = env;
+        this.env = Gateway.MarkingCallerToken(env);
         opts = options;
         // Writing to a window that is being closed fails.
         this.say = text =>

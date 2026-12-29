@@ -4,3 +4,4 @@ LiveUpdateExecTests/testAMoveAfterTheTakeoverStillWorks  # live update
 LiveUpdateExecTests/testOffByDefault  # live update
 LiveUpdateExecTests/testReplacedBinaryTakesOverWithoutRestartingClaude  # live update
 SwitchRelaunchFailureTests/test_F09_spawnFailureDuringAMoveSaysHowToResume  # F-09. A claude that is gone is noticed before the session is ended, so this failed start cannot happen: the session goes on. SupervisorTests has the start that fails later
+McpShareCLITests/testAProfileFolderChosenByAnOlderVersionStaysTheStore  # no older version: mcp share came with the folder check, so such a store is never used

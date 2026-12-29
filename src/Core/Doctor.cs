@@ -85,7 +85,7 @@ public static class Doctor
         var claudePath = Claude.Locate(env);
         var subs = config.Profiles.FindAll(p => !p.IsGateway);
         if (env.Vars.GetValueOrDefault("CLAUDE_CODE_OAUTH_TOKEN") is { Length: > 0 } && subs.Count > 1)
-            Add(Level.Info, $"CLAUDE_CODE_OAUTH_TOKEN is set: it is used for {subs[0].Name} only. The other Claude profiles use their own stored token (sessionhopper profiles key <name>) or their own login.");
+            Add(Level.Info, $"CLAUDE_CODE_OAUTH_TOKEN is set: it is used for {env.Vars.GetValueOrDefault(Gateway.TokenOwner) ?? subs[0].Name} only. The other Claude profiles use their own stored token (sessionhopper profiles key <name>) or their own login.");
         foreach (var p in config.Profiles)
         {
             var tag = $"{p.Name} ({env.Tilde(p.Dir)})";

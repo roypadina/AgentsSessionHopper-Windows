@@ -247,12 +247,14 @@ public static class Claude
         // A gateway profile needs no Claude login, only its API key.
         if (profile.IsGateway) return HasKey(profile, env);
         if (Locate(env) is not { } claude) return null;
-        var r = Shell.Run(claude, ["auth", "status"], timeout: 15, env: AuthEnvironment(profile, env));
+        var variables = AuthEnvironment(profile, env);
+        var r = Shell.Run(claude, ["auth", "status"], timeout: 15, env: variables);
         // 1 = "not logged in"; anything else (our timeout 124, a claude that would not start, a signal) tells nothing.
         if (r.Status is not (0 or 1)) return null;
         // A profile that runs on the caller's `CLAUDE_CODE_OAUTH_TOKEN` reads differently in callers without it (the
         // menu-bar app, the panel): its "not logged in" stays this caller's answer, never the shared mark.
-        if (r.Status == 0 || HasKey(profile, env) || !Gateway.OwnsEnvToken(profile, env))
+        if (r.Status == 0 || HasKey(profile, env) ||
+            (!Gateway.OwnsEnvToken(profile, env) && variables.GetValueOrDefault(Gateway.TokenOwner) != profile.Name))
             LoginStore.Record(profile.Name, loggedIn: r.Status == 0, env.Paths);
         return r.Status == 0;
     }

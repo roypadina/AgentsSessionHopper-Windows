@@ -28,8 +28,8 @@ public sealed class UnixPlatformTests : IDisposable
     private static string Run(string exe, string[] args, string input = "", string? folder = null, Dictionary<string, string>? env = null)
     {
         using var c = P.StartHidden(exe, args, env ?? Env, folder);
-        c.Input.Write(B(input));
-        c.Input.Dispose();
+        // Beside the reading: a pipe holds only 16 KB on a busy Mac, and a child that answers before it has read all stops at a full one.
+        _ = Task.Run(() => { c.Input.Write(B(input)); c.Input.Dispose(); });
         var text = new StreamReader(c.Output).ReadToEnd();
         Assert.NotNull(c.Wait(Patience.Span(10)));
         return text;
@@ -192,7 +192,7 @@ public sealed class UnixPlatformTests : IDisposable
         Assert.Equal("", Run("/bin/sh", ["-c", "printf %s \"$HOME\""]));
         Assert.Equal(F.Resolve(_t), Run("/bin/pwd", ["-P"], folder: _t).Trim());
         var big = new string('y', 300_000);
-        Assert.Equal(big, Run("/bin/cat", [], big[..60_000]) + big[60_000..]);
+        Assert.Equal(big, Run("/bin/cat", [], big));
         using var c = P.StartHidden("/bin/sh", ["-c", "echo oops >&2; exit 3"], null, null);
         Assert.Equal("oops\n", new StreamReader(c.Error).ReadToEnd());
         Assert.Equal(3, c.Wait());

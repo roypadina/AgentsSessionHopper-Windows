@@ -176,10 +176,11 @@ public static class Gateway
         }
         else
         {
-            // A tool launched inside another profile's session must not pass that profile's login onward.
-            var inherited = variables.TryGetValue(TokenOwner, out var owner) && owner != profile.Name;
-            if (inherited || !OwnsEnvToken(profile, env)) variables.Remove(token);
-            variables.Remove(TokenOwner);
+            // The caller's token stays with its marked profile, or the first Claude profile if unmarked.
+            var owns = variables.TryGetValue(TokenOwner, out var owner) ? owner == profile.Name : OwnsEnvToken(profile, env);
+            if (!owns) variables.Remove(token);
+            if (variables.GetValueOrDefault(token) is { Length: > 0 }) variables[TokenOwner] = profile.Name;
+            else variables.Remove(TokenOwner);
         }
         if (share) McpShare.Apply(variables, profile, env);
     }
@@ -187,10 +188,26 @@ public static class Gateway
     /// <summary>With one of these set, Claude Code does not run on the account's token.</summary>
     internal static readonly string[] ApiVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
 
+    /// <summary>Names the profile the token belongs to, even after a reorder.</summary>
     public const string TokenOwner = "SESSIONHOPPER_TOKEN_PROFILE";
 
-    public static bool OwnsEnvToken(Profile profile, HopperEnvironment env) =>
-        HopperConfig.Known(env.Paths)?.Profiles.Find(candidate => !candidate.IsGateway)?.Name == profile.Name;
+    /// <summary>An unmarked <c>CLAUDE_CODE_OAUTH_TOKEN</c> belongs to the first Claude (non-gateway) profile.</summary>
+    public static bool OwnsEnvToken(Profile profile, HopperEnvironment env) => FirstClaude(env) == profile.Name;
+
+    private static string? FirstClaude(HopperEnvironment env) =>
+        HopperConfig.Known(env.Paths)?.Profiles.Find(candidate => !candidate.IsGateway)?.Name;
+
+    /// <summary>For a process that may start another child after the user reorders the profiles: marks whose token the caller's is.</summary>
+    internal static HopperEnvironment MarkingCallerToken(HopperEnvironment env)
+    {
+        var hasToken = env.Vars.GetValueOrDefault("CLAUDE_CODE_OAUTH_TOKEN") is { Length: > 0 };
+        if (hasToken == env.Vars.ContainsKey(TokenOwner)) return env;
+        // The setter of Vars copies, so the caller's variables stay as they are.
+        var marked = env with { Vars = env.Vars };
+        if (!hasToken) marked.Vars.Remove(TokenOwner);
+        else if (FirstClaude(env) is { } first) marked.Vars[TokenOwner] = first;
+        return marked;
+    }
 
     internal static string? CredentialsDir(HopperEnvironment env) =>
         env.Vars.GetValueOrDefault("CREDENTIALS_DIRECTORY") is { Length: > 0 } directory ? directory : null;
