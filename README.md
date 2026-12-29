@@ -112,8 +112,9 @@ sessionhopper mcp status               # who shares, and the server names
 - MCP logins you delete stay deleted. `sessionhopper mcp restore` puts them back
   from the backup, and `sessionhopper mcp clear` deletes the store and the backup.
   Restart open sessions to drop logins they still hold.
-- A profile without a setup-token keeps its own MCP logins, and an API-key profile
-  never gets the shared ones. A setup-token has no claude.ai connectors and no
+- A profile without a setup-token keeps its own MCP logins. An API-key profile never
+  gets the shared ones, nor does a session started where `ANTHROPIC_API_KEY`,
+  `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL` is set. A setup-token has no claude.ai connectors and no
   Remote Control, so leave a profile that needs them out.
 
 ## Differences from the Mac app

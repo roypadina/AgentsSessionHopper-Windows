@@ -55,7 +55,9 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
 ## Different from the Mac
 
 - `McpShare` has only the file store: no Keychain, no size limit. The backup is `mcp-backup.json` beside Claude Code's own file. A store on a
-  network drive, or one others can open, is refused. The guard of a hook runs after the hook's own work and waits at most about 2 seconds.
+  network drive, or one others can open, is refused, and the folder is checked before every use, not only when it is chosen. A session with an
+  API key from the environment does not share. A session keeps the store it started with (`SESSIONHOPPER_MCP_STORE`). A file of sign-ins is
+  never a key file. The guard of a hook runs after the hook's own work and waits at most about 2 seconds.
   `Claude.AuthEnvironment` asks about the profile's own account, so it leaves the shared store out. `Scripts/claude-store` and the workflow
   "Claude store" show with made-up sign-ins what Claude Code for Windows does with the folder.
 

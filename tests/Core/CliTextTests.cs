@@ -81,8 +81,9 @@ public sealed class CliTextTests : IDisposable
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        process.StandardInput.Write(input);
-        process.StandardInput.Close();
+        // One that refuses its arguments may be gone before it reads anything.
+        try { process.StandardInput.Write(input); process.StandardInput.Close(); }
+        catch (IOException) { }
         if (!process.WaitForExit(Patience.Span(20)))
         {
             process.Kill(entireProcessTree: true);

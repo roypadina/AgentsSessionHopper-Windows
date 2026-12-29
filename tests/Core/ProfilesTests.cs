@@ -194,6 +194,10 @@ public sealed class ProfilesTests : IDisposable
         var start = Claude.LoginWindow(P("w", "/h/.claude-w"), env);
         Assert.Equal(env.SelfPath, start.FileName);
         Assert.Equal(["login", "w"], start.ArgumentList);
+        // One that shares MCP logins runs on its setup-token.
+        var shared = P("w", "/h/.claude-w") with { McpShare = true };
+        Assert.Equal(["login", "w", "--token"], Claude.LoginWindow(shared, env).ArgumentList);
+        Assert.Equal("sessionhopper login w --token", Profiles.LoginCommand(shared, p => p));
         Assert.True(start.UseShellExecute);
     }
 

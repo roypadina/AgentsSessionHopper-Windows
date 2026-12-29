@@ -21,6 +21,7 @@ internal sealed partial class CommandLine
         if (a.FirstOrDefault() is not { } name || HopperConfig.Load(env.Paths).Profile(name) is not { } profile)
             return Die("usage: sessionhopper login <profile> [--token]");
         if (profile.IsGateway) return Die($"{name} runs on an API key: sessionhopper profiles key {name} < keyfile");
+        if (!token && profile.McpShare == true) return Die($"{name} shares MCP logins, so it runs on a setup-token: sessionhopper login {name} --token");
         if (!token) return RunLogin(profile);
         var code = TokenLogin(profile);
         Claude.Recheck([profile], env);
@@ -61,8 +62,7 @@ internal sealed partial class CommandLine
             Out("   (A window already signed in to another account makes a token that works but bills that account.)");
             Out($"2. Copy the token it prints at the end (starts with {TokenPrefix}).");
             var vars = new Dictionary<string, string>(env.Vars, HopperEnvironment.VariableComparer);
-            string[] apiVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
-            foreach (var key in (string[])[.. apiVariables, "CLAUDE_CODE_OAUTH_TOKEN",
+            foreach (var key in (string[])[.. Gateway.ApiVariables, "CLAUDE_CODE_OAUTH_TOKEN",
                 "DISABLE_LOGIN_COMMAND", "DISABLE_LOGOUT_COMMAND", McpShare.EnvVar]) vars.Remove(key);
             vars["CLAUDE_CONFIG_DIR"] = tmp;
             var status = Claude.RunInTerminal(claude, ["setup-token"], vars);
@@ -76,7 +76,7 @@ internal sealed partial class CommandLine
             var trial = profile with { KeyFile = file, McpShare = null };
             // Only the new token can make it pass.
             var trialEnv = env with { Vars = env.Vars };
-            foreach (var key in apiVariables) trialEnv.Vars.Remove(key);
+            foreach (var key in Gateway.ApiVariables) trialEnv.Vars.Remove(key);
             var stop = new Terminator();
             var check = UsageRefresh.Run([trial], trialEnv, stop);
             if (!check.Ok) return Die($"Claude rejected the token ({string.Join("; ", check.Lines)}). Nothing stored; run this again.");
@@ -97,7 +97,8 @@ internal sealed partial class CommandLine
                     }
                 }
             }
-            Out($"OK: {profile.DisplayName} runs on its token.");
+            Out($"OK: {profile.DisplayName} runs on its token." + (profile.McpShare == true ? " It shares MCP logins with the other shared profiles."
+                : $" To share MCP logins with other token profiles: sessionhopper mcp share on {profile.Name}"));
             return 0;
         }
         finally

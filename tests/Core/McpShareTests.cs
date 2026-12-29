@@ -45,7 +45,12 @@ public sealed class McpShareTests : IDisposable
 
     private Profile WithoutToken(string name) => box.Profile(name) with { KeyFile = Path.Combine(box.Root, "no-such-key") };
 
-    // MARK: The coordinator's two safety points
+    private HopperConfig Config => HopperConfig.Known(box.Env.Paths) ?? new();
+    private List<string> Guard(int tries = 100) => McpShare.Guard(Store, Config, box.Env, tries);
+    private List<string> Restore() => McpShare.Restore(Store, Config, box.Env);
+    private void Clear() => McpShare.Clear(Store, Config, box.Env);
+
+    // MARK: The two safety points
 
     /// <summary>Stored MCP sign-ins never reach an API-key or gateway profile: not by its own switch, not from the session it is started in.</summary>
     [Fact]
@@ -53,7 +58,7 @@ public sealed class McpShareTests : IDisposable
     {
         Put(SignIns, Mcp);
         var shared = OnToken("shared", share: true);
-        foreach (var kind in new[] { Gateway.OpenRouter, Gateway.Anthropic })
+        foreach (var kind in new[] { Gateway.OpenRouter, Gateway.Anthropic, Gateway.Custom })
         {
             var api = OnToken("api", share: true, kind) with { Models = new() { ["opus"] = "made-up-model" } };
             new HopperConfig { McpStore = Store, Profiles = [shared, api] }.Save(box.Env.Paths);
@@ -69,15 +74,41 @@ public sealed class McpShareTests : IDisposable
             McpShare.Apply(vars, api, env);
             Assert.False(vars.ContainsKey(McpShare.EnvVar), kind);
 
-            // Nor as its key: the store and the backup are JSON, and that is never a key.
-            McpShare.Guard(Store);
-            foreach (var file in new[] { SignIns, Backup })
+            // Nor as its key, also through a link, and a key is never written over them.
+            Guard();
+            var link = Path.Combine(box.Root, "link");
+            if (!Directory.Exists(link)) Os.Files.LinkFolder(link, Store);
+            foreach (var file in new[] { SignIns, Backup, Path.Combine(link, ".credentials.json") })
             {
-                Gateway.WritePrivate(File.ReadAllBytes(file), file);
-                var refused = Assert.Throws<HopperException>(() => Gateway.Key(api with { KeyFile = file }, env)).Message;
-                Assert.DoesNotContain("made-up", refused);
+                var before = File.ReadAllText(file);
+                Assert.Contains("holds sign-ins", Assert.Throws<HopperException>(() => Gateway.Key(api with { KeyFile = file }, env)).Message);
+                Assert.Throws<HopperException>(() => Gateway.StoreKey("made-up-key", api with { KeyFile = file }, env));
+                Gateway.DeleteKey(api with { KeyFile = file }, env);
+                Assert.Equal(before, File.ReadAllText(file));
+            }
+            // A copy, whole or cut off.
+            var copy = Path.Combine(box.Root, "keys", "copy");
+            foreach (var text in new[] { Mcp, Mcp[..60] })
+            {
+                Gateway.WritePrivate(Encoding.UTF8.GetBytes(text), copy);
+                Assert.DoesNotContain("made-up", Assert.Throws<HopperException>(() => Gateway.Key(api with { KeyFile = copy }, env)).Message);
             }
         }
+    }
+
+    /// <summary>A key that the terminal brings along, also one of an API-key profile that is no longer in the list.</summary>
+    [Theory]
+    [InlineData("ANTHROPIC_API_KEY")]
+    [InlineData("ANTHROPIC_AUTH_TOKEN")]
+    [InlineData("ANTHROPIC_BASE_URL")]
+    public void Shared_sign_ins_stay_out_of_a_session_with_an_api_key(string name)
+    {
+        var shared = OnToken("shared", share: true);
+        new HopperConfig { McpStore = Store, Profiles = [shared] }.Save(box.Env.Paths);
+        var env = With((name, "made-up"), ("SESSIONHOPPER_PROFILE", "gone"));
+        Assert.False(LaunchPlan.ChildEnvironment(env.Vars, shared, "s", env, null).ContainsKey(McpShare.EnvVar));
+        Assert.Contains(McpShare.StatusLines(Config, env), l => l.Contains(name, StringComparison.Ordinal));
+        Assert.True(LaunchPlan.ChildEnvironment(box.Env.Vars, shared, "s", box.Env, null).ContainsKey(McpShare.EnvVar));
     }
 
     /// <summary>Sign-ins the user removed never come back by themselves, however often the store is checked and whoever starts next.</summary>
@@ -90,13 +121,13 @@ public sealed class McpShareTests : IDisposable
         var profile = OnToken("shared", share: true);
         new HopperConfig { McpStore = Store, Profiles = [profile] }.Save(box.Env.Paths);
         Put(SignIns, Mcp);
-        McpShare.Guard(Store);
+        Guard();
         Assert.Equal(["atlassian", "context7"], ServersIn(Backup));
 
         if (left is null) File.Delete(SignIns); else File.WriteAllText(SignIns, left);
         for (var i = 0; i < 2; i++)
         {
-            McpShare.Guard(Store);
+            Guard();
             Assert.Equal(Store, LaunchPlan.ChildEnvironment(box.Env.Vars, profile, "s", box.Env, null)[McpShare.EnvVar]);
             McpShare.GuardIfShared(With((McpShare.EnvVar, Store)));
             Assert.Equal(left, File.Exists(SignIns) ? File.ReadAllText(SignIns) : null);
@@ -105,11 +136,11 @@ public sealed class McpShareTests : IDisposable
         if (left == SignedOut)
         {
             Assert.Empty(ServersIn(Backup));
-            Assert.Throws<HopperException>(() => McpShare.Restore(Store));
+            Assert.Throws<HopperException>(() => Restore());
             Assert.Equal(SignedOut, File.ReadAllText(SignIns));
         }
-        McpShare.Clear(Store);
-        McpShare.Guard(Store);
+        Clear();
+        Guard();
         Assert.False(File.Exists(SignIns) || File.Exists(Backup));
     }
 
@@ -181,28 +212,29 @@ public sealed class McpShareTests : IDisposable
     public void GuardStripsAndBacksUpWithoutRestoringOnDisk()
     {
         Put(SignIns, WithAccount);
-        Assert.Equal(["removed an account login from the shared MCP store"], McpShare.Guard(Store));
+        Assert.Equal(["removed an account login from the shared MCP store"], Guard());
         Assert.Equal(["mcpOAuth"], Keys(FileIO.JsonObject(File.ReadAllBytes(SignIns))));
         Assert.Equal(["atlassian", "context7"], ServersIn(Backup));
         foreach (var path in new[] { Store, SignIns, Backup }) Assert.Equal([], Os.Files.OthersWithAccess(path) ?? ["not known"]);
 
         File.Delete(SignIns);
-        Assert.Contains("mcp restore", Assert.Single(McpShare.Guard(Store)));
+        Assert.Contains("mcp restore", Assert.Single(Guard()));
         Assert.False(File.Exists(SignIns));
         Assert.Equal(["atlassian", "context7"], ServersIn(Backup));
 
         File.WriteAllText(SignIns, "{not json");
-        Assert.Equal(["the shared MCP store is not valid JSON; left alone"], McpShare.Guard(Store));
+        Assert.Equal(["the shared MCP store is not valid JSON; left alone"], Guard());
         Assert.Equal("{not json", File.ReadAllText(SignIns));
     }
 
     [Fact]
     public void AStoreThatCannotBeUsedLeavesTheProfileOnItsOwn()
     {
-        Directory.CreateDirectory(Path.Combine(Store, ".credentials.json"));
+        Os.Files.MakePrivateFolder(Store);
+        Directory.CreateDirectory(SignIns);
         var profile = OnToken("shared", share: true);
         new HopperConfig { McpStore = Store, Profiles = [profile] }.Save(box.Env.Paths);
-        Assert.Throws<HopperException>(() => McpShare.Guard(Store));
+        Assert.Throws<HopperException>(() => Guard());
         var child = LaunchPlan.ChildEnvironment(box.Env.Vars, profile, "s", box.Env, null);
         Assert.False(child.ContainsKey(McpShare.EnvVar));
         Assert.False(child.ContainsKey("DISABLE_LOGIN_COMMAND"));
@@ -216,9 +248,46 @@ public sealed class McpShareTests : IDisposable
         File.WriteAllText(elsewhere, WithAccount);
         Os.Files.MakePrivateFolder(Store);
         try { File.CreateSymbolicLink(SignIns, elsewhere); }
-        catch (IOException) when (OperatingSystem.IsWindows()) { return; } // Windows without the right to make links.
-        Assert.Throws<HopperException>(() => McpShare.Guard(Store));
+        // ERROR_PRIVILEGE_NOT_HELD: a Windows that lets only administrators make links.
+        catch (IOException e) when (OperatingSystem.IsWindows() && (e.HResult & 0xffff) == 1314) { return; }
+        Assert.Throws<HopperException>(() => Guard());
         Assert.Equal(WithAccount, File.ReadAllText(elsewhere));
+    }
+
+    /// <summary>A store that became a link to a profile after it was chosen: that profile's own sign-in is not read, changed or deleted.</summary>
+    [Fact]
+    public void AStoreThatBecameAProfileIsNotTouched()
+    {
+        var own = OnToken("own", share: false);
+        var shared = OnToken("shared", share: true);
+        var ownSignIns = Path.Combine(own.Dir, ".credentials.json");
+        Put(ownSignIns, WithAccount);
+        var config = new HopperConfig { McpStore = Store, Profiles = [own, shared] };
+        config.Save(box.Env.Paths);
+        Os.Files.LinkFolder(Store, own.Dir);
+
+        foreach (var use in new Action[] { () => Guard(), () => Restore(), Clear })
+            Assert.Contains("overlaps", Assert.Throws<HopperException>(use).Message);
+        McpShare.GuardIfShared(With((McpShare.EnvVar, Store), (McpShare.StartedWith, Store)));
+        Assert.False(LaunchPlan.ChildEnvironment(box.Env.Vars, shared, "s", box.Env, null).ContainsKey(McpShare.EnvVar));
+        var status = string.Join("\n", McpShare.StatusLines(config, box.Env));
+        Assert.Contains("not used", status);
+        Assert.DoesNotContain("atlassian", status);
+        Assert.Equal(WithAccount, File.ReadAllText(ownSignIns));
+        Assert.Equal([".credentials.json"], Directory.EnumerateFileSystemEntries(own.Dir).Select(f => Path.GetFileName(f)));
+    }
+
+    /// <summary>Half a character in a text: it can be read, but not written again.</summary>
+    [Fact]
+    public void AStoreThatCannotBeWrittenAgainCostsNoSession()
+    {
+        var profile = OnToken("shared", share: true);
+        new HopperConfig { McpStore = Store, Profiles = [profile] }.Save(box.Env.Paths);
+        const string half = """{"claudeAiOauth":{},"mcpOAuth":{"a|b":{"accessToken":"\ud800"}}}""";
+        Put(SignIns, half);
+        Assert.Contains("not valid JSON", Assert.Single(Guard()));
+        Assert.Equal(Token, LaunchPlan.ChildEnvironment(box.Env.Vars, profile, "s", box.Env, null)["CLAUDE_CODE_OAUTH_TOKEN"]);
+        Assert.Equal(half, File.ReadAllText(SignIns));
     }
 
     [Fact]
@@ -227,7 +296,7 @@ public sealed class McpShareTests : IDisposable
         Os.Files.MakePrivateFolder(Store);
         using var held = Os.Files.TryLock(Path.Combine(Store, ".guard.lock"));
         Assert.NotNull(held);
-        Assert.Contains("locked", Assert.Throws<HopperException>(() => McpShare.Guard(Store, tries: 2)).Message);
+        Assert.Contains("locked", Assert.Throws<HopperException>(() => Guard(tries: 2)).Message);
     }
 
     [Theory]
@@ -259,11 +328,15 @@ public sealed class McpShareTests : IDisposable
     public void RestoreBringsBackWhatTheUserAsksFor()
     {
         Put(Backup, Mcp);
-        Assert.Equal(["atlassian", "context7"], McpShare.Restore(Store));
+        Assert.Equal(["atlassian", "context7"], Restore());
         Assert.True(JsonNode.DeepEquals(Json(Mcp), Json(File.ReadAllText(SignIns))));
-        Assert.Contains("already has MCP logins", Assert.Throws<HopperException>(() => McpShare.Restore(Store)).Message);
+        Assert.Contains("already has MCP logins", Assert.Throws<HopperException>(() => Restore()).Message);
+        // An account login that is there goes out.
+        File.WriteAllText(SignIns, """{"claudeAiOauth":{"accessToken":"made-up-x"}}""");
+        Restore();
+        Assert.Equal(["mcpOAuth"], Keys(FileIO.JsonObject(File.ReadAllBytes(SignIns))));
         File.WriteAllText(Path.Combine(Store, "unrelated"), "keep");
-        McpShare.Clear(Store);
+        Clear();
         Assert.False(File.Exists(SignIns) || File.Exists(Backup));
         Assert.True(File.Exists(Path.Combine(Store, "unrelated")));
     }
@@ -284,6 +357,21 @@ public sealed class McpShareTests : IDisposable
             HookHandler.Handle(Encoding.UTF8.GetBytes($$"""{"hook_event_name":"{{name}}","session_id":"aaaaaaaa-0000-0000-0000-000000000009"}"""), env, null);
             Assert.Equal(["mcpOAuth"], Keys(FileIO.JsonObject(File.ReadAllBytes(SignIns))));
         }
+    }
+
+    /// <summary>The user picks another store while a session runs: it stays a shared one, on the store it started with.</summary>
+    [Fact]
+    public void ASessionKeepsTheStoreItStartedWith()
+    {
+        var profile = OnToken("shared", share: true);
+        new HopperConfig { McpStore = Store, Profiles = [profile] }.Save(box.Env.Paths);
+        var session = box.Env with { Vars = LaunchPlan.ChildEnvironment(box.Env.Vars, profile, "s", box.Env, null) };
+        new HopperConfig { McpStore = Path.Combine(box.Root, "other"), Profiles = [profile] }.Save(box.Env.Paths);
+        Assert.True(McpShare.InSharedSession(session));
+        Put(SignIns, WithAccount);
+        McpShare.GuardIfShared(session);
+        Assert.Equal(["mcpOAuth"], Keys(FileIO.JsonObject(File.ReadAllBytes(SignIns))));
+        Assert.DoesNotContain(McpShare.StartedWith, Profiles.Environment(profile, session.Vars).Keys);
     }
 
     // MARK: Who gets it
@@ -349,6 +437,12 @@ public sealed class McpShareTests : IDisposable
         new HopperConfig { McpStore = "~/.claude-custom" }.Save(box.Env.Paths);
         Assert.Throws<HopperException>(() => Profiles.Create("custom", custom, null, home, shareSetup: false, paths: box.Env.Paths));
         Assert.False(Directory.Exists(custom));
+        // Nor inside it, around it, or where a link that is the store leads.
+        Assert.Throws<HopperException>(() => Profiles.Create("in", Path.Combine(custom, "in"), null, home, shareSetup: false, paths: box.Env.Paths));
+        var target = Directory.CreateDirectory(Path.Combine(box.Root, "target")).FullName;
+        Os.Files.LinkFolder(custom, target);
+        Directory.Delete(target);
+        Assert.Throws<HopperException>(() => Profiles.Create("custom", target, null, home, shareSetup: false, paths: box.Env.Paths));
     }
 
     [Fact]
@@ -382,6 +476,9 @@ public sealed class McpShareTests : IDisposable
         var removed = Path.Combine(box.Root, "removed");
         Put(Path.Combine(removed, ".credentials.json"), WithAccount);
         Assert.Contains("account login", Refused(removed));
+        // One that is not in the list.
+        Put(Path.Combine(box.Root, "unlisted", "settings.json"), "{}");
+        Assert.Contains("profile", Refused(Path.Combine(box.Root, "unlisted")));
         Assert.Contains("on this PC", Refused(@"\\server\share\store"));
         // Beside a profile whose name it starts with.
         Assert.Null(Refused(work.Dir + "-store"));
@@ -399,11 +496,21 @@ public sealed class McpShareTests : IDisposable
             InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
         folder.SetAccessControl(rights);
         Assert.Contains("can open", McpShare.StoreRefusal(Store, new(), box.Env));
-        Assert.Contains("can open", Assert.Throws<HopperException>(() => McpShare.Guard(Store)).Message);
+        Assert.Contains("can open", Assert.Throws<HopperException>(() => Guard()).Message);
         Assert.Equal(WithAccount, File.ReadAllText(SignIns));
         var profile = OnToken("shared", share: true);
         new HopperConfig { McpStore = Store, Profiles = [profile] }.Save(box.Env.Paths);
         Assert.False(LaunchPlan.ChildEnvironment(box.Env.Vars, profile, "s", box.Env, null).ContainsKey(McpShare.EnvVar));
+
+        // The folder is private, the file that was there is not.
+        Directory.Delete(Store, true);
+        Put(SignIns, WithAccount);
+        var file = new FileInfo(SignIns);
+        var fileRights = file.GetAccessControl();
+        fileRights.AddAccessRule(new(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.Read, AccessControlType.Allow));
+        file.SetAccessControl(fileRights);
+        Assert.Contains(".credentials.json", Assert.Throws<HopperException>(() => Guard()).Message);
+        Assert.Equal(WithAccount, File.ReadAllText(SignIns));
     }
 
     // MARK: What people see
@@ -412,7 +519,7 @@ public sealed class McpShareTests : IDisposable
     public void StatusNamesServersAndNeverShowsASignIn()
     {
         Put(SignIns, WithAccount);
-        McpShare.Guard(Store);
+        Guard();
         var config = new HopperConfig { McpStore = Store, Profiles = [OnToken("shared", share: true), WithoutToken("notoken") with { McpShare = true }, OnToken("own", share: false)] };
         var text = string.Join("\n", McpShare.StatusLines(config, box.Env));
         Assert.Contains("shared: shares MCP logins", text);

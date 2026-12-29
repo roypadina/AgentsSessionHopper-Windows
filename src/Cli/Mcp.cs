@@ -29,7 +29,7 @@ internal sealed partial class CommandLine
                 {
                     if (McpShare.StoreRefusal(next, config, env) is { } refusal) return Die(refusal);
                     // The old store takes its backup first.
-                    if (config.Profiles.Exists(p => p.McpShare == true)) FileIO.Try(() => McpShare.Guard(store));
+                    if (config.Profiles.Exists(p => p.McpShare == true)) FileIO.Try(() => McpShare.Guard(store, config, env));
                 }
                 if (config.McpStore is not null) config.McpStore = next;
                 config.Save(env.Paths);
@@ -37,10 +37,10 @@ internal sealed partial class CommandLine
             case ["store", ..]:
                 return Die("usage: sessionhopper mcp store <dir>|default");
             case ["restore"]:
-                Out("Restored MCP logins for " + string.Join(", ", McpShare.Restore(store)));
+                Out("Restored MCP logins for " + string.Join(", ", McpShare.Restore(store, config, env)));
                 return 0;
             case ["clear"]:
-                McpShare.Clear(store);
+                McpShare.Clear(store, config, env);
                 Out("Cleared the shared MCP store and its backup on this computer. Open sessions may keep their logins until they restart.");
                 return 0;
             case [] or ["status", ..]:

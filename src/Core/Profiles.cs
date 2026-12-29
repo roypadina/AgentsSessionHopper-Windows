@@ -18,18 +18,20 @@ public static class Profiles
         catch (Exception e) when (FileIO.IsFileError(e)) { return []; }
         // A profile has at least one of these (what Claude Code writes into CLAUDE_CONFIG_DIR);
         // plain `.claude-something` tool folders don't. Backup/scratch copies of a profile do, so skip them by name.
-        string[] markers = ["settings.json", "projects", ".claude.json"], copies = ["backup", "swap", "bak", "tmp"];
+        string[] copies = ["backup", "swap", "bak", "tmp"];
         return
         [
             .. names.Where(n => n == ".claude" || n.StartsWith(".claude-", StringComparison.Ordinal)
                     || (n.StartsWith(".claude", StringComparison.Ordinal) && n[7..].All(char.IsNumber)))
                 .OrderBy(n => n == ".claude" ? "" : n, StringComparer.Ordinal)
                 .Where(n => Directory.Exists(Path.Combine(home, n)))
-                .Where(n => n == ".claude" || (!copies.Any(n.ToLowerInvariant().Contains) && markers.Any(m => Path.Exists(Path.Combine(home, n, m)))))
+                .Where(n => n == ".claude" || (!copies.Any(n.ToLowerInvariant().Contains) && LooksLikeOne(Path.Combine(home, n))))
                 .Where(n => !Name(n).StartsWith('.'))
                 .Select(n => new Profile(Name(n), Path.Combine(home, n), n != ".claude")),
         ];
     }
+
+    internal static bool LooksLikeOne(string dir) => new[] { "settings.json", "projects", ".claude.json" }.Any(m => Path.Exists(Path.Combine(dir, m)));
 
     /// <summary>The discovered ones that are not in the list. The same folder may be written differently there.</summary>
     public static List<Profile> FindNew(string home, HopperConfig config) => Discover(home).FindAll(p =>
@@ -189,6 +191,7 @@ public static class Profiles
         env["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"] = "1";
         // Inherited from a session on the shared MCP store: each profile's logins live in its own folder, and only
         // an opted-in token profile gets the store back (`McpShare.Apply`). `claude auth login` must never write there.
+        env.Remove(McpShare.StartedWith);
         if (env.Remove(McpShare.EnvVar))
         {
             env.Remove("DISABLE_LOGIN_COMMAND");
@@ -203,6 +206,8 @@ public static class Profiles
     /// </summary>
     public static string LoginCommand(Profile profile, Func<string, string> tilde)
     {
+        // It runs on its setup-token: an account login would change nothing.
+        if (profile.McpShare == true) return $"sessionhopper login {profile.Name} --token";
         if (!profile.ExportConfigDir) return "claude auth login";
         return Os.Processes is WindowsProcesses ? $"sessionhopper login {profile.Name}" : $"CLAUDE_CONFIG_DIR={tilde(profile.Dir)} claude auth login";
     }
@@ -334,5 +339,5 @@ public static class Claude
     }
 
     internal static ProcessStartInfo LoginWindow(Profile profile, HopperEnvironment env) =>
-        new(WindowsShellSetup.ProgramOf(env.SelfPath), ["login", profile.Name]) { UseShellExecute = true, WorkingDirectory = env.Home };
+        new(WindowsShellSetup.ProgramOf(env.SelfPath), ["login", profile.Name, .. profile.McpShare == true ? new[] { "--token" } : []]) { UseShellExecute = true, WorkingDirectory = env.Home };
 }

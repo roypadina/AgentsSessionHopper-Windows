@@ -666,7 +666,8 @@ public sealed class AppModel : Observable
         {
             var config = HopperConfig.Load(Env.Paths);
             var refused = new List<string>();
-            foreach (var p in found)
+            // The store may have been chosen since they were found.
+            foreach (var p in found.Where(p => !McpShare.IsStore(p.Dir, config, Env.Home)))
             {
                 if (Profiles.NameClash(p.Name, config) is { } clash) refused.Add($"profile '{clash}' exists");
                 else config.Profiles.Add(p);

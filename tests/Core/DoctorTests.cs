@@ -158,7 +158,7 @@ public sealed class DoctorLaterTests
     public void TestMcpSharingIsNamedAndClaudeIsAskedOnlyWhenFound()
     {
         using var box = new AlertTestFolder();
-        var missingClaude = Path.Combine(box.Root, "missing", "claude");
+        var missingClaude = Path.Combine(box.Root, "missing", OperatingSystem.IsWindows() ? "claude.exe" : "claude");
         var env = box.Env with { ClaudeBin = missingClaude, Vars = new() { ["PATH"] = box.Root } };
         var profile = box.Profile("sample") with { McpShare = true };
         Directory.CreateDirectory(profile.Dir);

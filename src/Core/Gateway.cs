@@ -63,15 +63,19 @@ public static class Gateway
     /// </summary>
     public static string Key(Profile profile, HopperEnvironment env)
     {
-        if (profile.KeyFile is { } file) return Checked(ReadKeyFile(Expand(file)));
+        if (profile.KeyFile is { } file) return Checked(ReadKeyFile(KeyPath(file)));
         var key = Os.Files.ReadSecret(SecretsDir(env), profile.Name)?.Trim();
         return !string.IsNullOrEmpty(key) ? Checked(key)
             : throw new HopperException($"{profile.Name}: no key in the {Words.Keychain}. Add it: sessionhopper profiles key {profile.Name} < keyfile");
     }
 
-    /// <summary>A store of logins is JSON: whatever a key file points to, one must never go out as a key.</summary>
+    /// <summary>Never a file of sign-ins: it would be sent out as a key, or a key written over it.</summary>
+    private static string KeyPath(string file) =>
+        Expand(file) is var path && !McpShare.IsSignInFile(path) ? path : throw new HopperException($"{path} holds sign-ins, so it cannot be a key file");
+
+    /// <summary>A store of logins is JSON: whatever a key file points to, one must never go out as a key, nor a piece of one.</summary>
     private static string Checked(string key) =>
-        FileIO.JsonObject(key) is null ? key : throw new HopperException("a JSON object cannot be used as a profile key");
+        key.IndexOfAny(['{', '"']) < 0 ? key : throw new HopperException("a JSON object cannot be used as a profile key");
 
     /// <summary>Stores <paramref name="key"/> where <see cref="Key"/> reads it. The key never goes on a command line.</summary>
     public static string StoreKey(string key, Profile profile, HopperEnvironment env)
@@ -79,7 +83,7 @@ public static class Gateway
         var k = key.Trim();
         if (k.Length is 0 or > 512 || !k.All(c => char.IsAsciiLetterOrDigit(c) || "-_.:/".Contains(c)))
             throw new HopperException("that does not look like an API key or token (letters, digits, - _ . only)");
-        if (profile.KeyFile is { } file) WritePrivate(Encoding.UTF8.GetBytes(k + "\n"), Expand(file));
+        if (profile.KeyFile is { } file) WritePrivate(Encoding.UTF8.GetBytes(k + "\n"), KeyPath(file));
         else Os.Files.StoreSecret(SecretsDir(env), profile.Name, k);
         return KeySource(profile, env);
     }
@@ -87,7 +91,7 @@ public static class Gateway
     /// <summary>Removes what <see cref="StoreKey"/> stored. Missing is fine.</summary>
     public static void DeleteKey(Profile profile, HopperEnvironment env)
     {
-        if (profile.KeyFile is { } file) FileIO.Remove(Expand(file));
+        if (profile.KeyFile is { } file) FileIO.Try(() => FileIO.Remove(KeyPath(file)));
         else FileIO.Try(() => Os.Files.DeleteSecret(SecretsDir(env), profile.Name));
     }
 
@@ -179,6 +183,9 @@ public static class Gateway
         }
         if (share) McpShare.Apply(variables, profile, env);
     }
+
+    /// <summary>With one of these set, Claude Code does not run on the account's token.</summary>
+    internal static readonly string[] ApiVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
 
     public const string TokenOwner = "SESSIONHOPPER_TOKEN_PROFILE";
 

@@ -19,7 +19,10 @@ namespace SessionHopper;
 public static class McpShare
 {
     public const string EnvVar = "CLAUDE_SECURESTORAGE_CONFIG_DIR";
+    /// <summary>Names the store a session was started with, so it stays a shared one when the user picks another store meanwhile.</summary>
+    internal const string StartedWith = "SESSIONHOPPER_MCP_STORE";
     private const string DefaultStore = "~/.claude-mcp-store", AccountKey = "claudeAiOauth", McpKey = "mcpOAuth";
+    internal const string SignIns = ".credentials.json", SavedLogins = "mcp-backup.json";
     internal const string KeptBackup = "the MCP login backup is kept. Use sessionhopper mcp restore or sessionhopper mcp clear.";
 
     // MARK: The store's folder
@@ -28,31 +31,49 @@ public static class McpShare
     public static string Store(HopperConfig config, string home) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(Gateway.Expand(config.McpStore ?? DefaultStore, home), home));
 
-    /// <summary><paramref name="dir"/> is the shared store's folder, however it is written: never a profile.</summary>
-    internal static bool IsStore(string dir, HopperConfig config, string home) => Profiles.SamePath(dir, Store(config, home));
+    /// <summary><paramref name="dir"/> is the shared store's folder, in it or around it, however it is written: never a profile.</summary>
+    internal static bool IsStore(string dir, HopperConfig config, string home) => Overlap(Real(dir), Real(Store(config, home)));
+
+    /// <summary>A file of sign-ins, also behind a link: never a key file, whoever's it is.</summary>
+    internal static bool IsSignInFile(string path) =>
+        new[] { path, Os.Files.Resolve(path) }.Any(p => Path.GetFileName(p).ToLowerInvariant() is SignIns or SavedLogins);
 
     /// <summary>Why <paramref name="dir"/> cannot become the store, or null.</summary>
     public static string? StoreRefusal(string dir, HopperConfig config, HopperEnvironment env)
     {
-        if (dir.StartsWith(@"\\", StringComparison.Ordinal)) return "the shared MCP store must be a folder on this PC";
+        if (Unusable(dir, config, env) is { } why) return why;
+        if (Profiles.LooksLikeOne(dir)) return "that folder is a Claude Code profile";
+        try { return new McpFileStore(dir).Read().Value?.ContainsKey(AccountKey) == true ? "that folder's store already holds a Claude account login" : null; }
+        catch (Exception e) when (FileIO.IsFileError(e)) { return $"cannot check the new shared MCP store: {e.Message}"; }
+    }
+
+    /// <summary>
+    /// Why the store in <paramref name="dir"/> is not to be touched, or null. Asked before every use, not only when it is chosen: the folder
+    /// may have become a link to a profile since, or open to others.
+    /// </summary>
+    private static string? Unusable(string dir, HopperConfig config, HopperEnvironment env)
+    {
+        const string elsewhere = "the shared MCP store must be a folder on this PC";
+        if (dir.StartsWith(@"\\", StringComparison.Ordinal)) return elsewhere;
         var path = Real(dir);
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(Path.GetPathRoot(path)!).DriveType == DriveType.Network) return elsewhere;
         foreach (var profile in config.Profiles.Select(p => p.Dir).Prepend(Path.Combine(env.Home, ".claude")))
         {
             var folder = Real(profile);
-            if (Contains(path, folder) || Contains(folder, path)) return $"the shared MCP store overlaps a profile folder: {env.Tilde(profile)}";
+            if (Overlap(path, folder)) return $"the shared MCP store overlaps a profile folder: {env.Tilde(profile)}";
         }
-        try
-        {
-            if (new McpFileStore(dir).Read().Value?.ContainsKey(AccountKey) == true) return "that folder's store already holds a Claude account login";
-        }
-        catch (Exception e) when (FileIO.IsFileError(e)) { return $"cannot check the new shared MCP store: {e.Message}"; }
-        return Directory.Exists(dir) ? Open(dir) : null;
+        // A file that was there before can be open to others in a private folder too.
+        return new[] { dir, Path.Combine(dir, SignIns), Path.Combine(dir, SavedLogins) }.Where(Path.Exists).Select(Open).FirstOrDefault(open => open is not null);
     }
+
+    private static bool Overlap(string a, string b) => Contains(a, b) || Contains(b, a);
 
     /// <summary>Where <paramref name="path"/> is or will be: also through a link whose target does not exist yet.</summary>
     private static string Real(string path, int links = 20)
     {
-        if (Directory.Exists(path) || links == 0) return Os.Files.Resolve(path);
+        // Windows says that a link exists when its target does not. What it leads to is no link any more.
+        var real = Os.Files.Resolve(path);
+        if (links == 0 || (Directory.Exists(real) && Os.Files.LinkTarget(real) is null)) return real;
         var parent = Path.GetDirectoryName(path);
         if (parent is null) return path;
         return Os.Files.LinkTarget(path) is { } target ? Real(Path.GetFullPath(target, parent), links - 1) : Path.Combine(Real(parent, links), Path.GetFileName(path));
@@ -66,14 +87,14 @@ public static class McpShare
         return child.Equals(parent, how) || child.StartsWith(Path.EndsInDirectorySeparator(parent) ? parent : parent + Path.DirectorySeparatorChar, how);
     }
 
-    /// <summary>Claude Code protects the logins in it with nothing but the folder's rights. Why they do not do, or null.</summary>
-    private static string? Open(string dir) =>
-        // Elsewhere the lock makes it private.
-        Os.Files is not WindowsFiles ? null : Os.Files.OthersWithAccess(dir) switch
+    /// <summary>Claude Code protects the logins with nothing but the rights of the folder. Why those of <paramref name="path"/> do not do, or null.</summary>
+    private static string? Open(string path) =>
+        // Elsewhere the lock makes the folder private, and that is enough.
+        Os.Files is not WindowsFiles ? null : Os.Files.OthersWithAccess(path) switch
         {
             { Count: 0 } => null,
-            { } others => $"{string.Join(", ", others)} can open {dir} too. Choose a new folder for the shared MCP store",
-            null => $"Windows does not say who can open {dir}. Choose another folder for the shared MCP store",
+            { } others => $"{string.Join(", ", others)} can open {path} too. Choose a new folder for the shared MCP store",
+            null => $"Windows does not say who can open {path}. Choose another folder for the shared MCP store",
         };
 
     // MARK: Sessions
@@ -90,29 +111,46 @@ public static class McpShare
 
     /// <summary>
     /// After the profile's token is set (<see cref="Gateway.ApplyClaudeToken"/>). Only for an opted-in Claude profile that runs on a token:
-    /// without one, the account login itself would land in the store. Never for an API-key profile. A store that cannot be checked is not used:
-    /// the profile then runs on its own.
+    /// without one, the account login itself would land in the store. Never for an API-key profile, nor beside the key of one that the
+    /// environment brings along. A store that cannot be checked is not used: the profile then runs on its own.
     /// </summary>
     internal static void Apply(Dictionary<string, string> variables, Profile profile, HopperEnvironment env)
     {
-        if (profile.McpShare != true || profile.IsGateway || !RunsOnToken(variables) || HopperConfig.Known(env.Paths) is not { } config) return;
-        var dir = Store(config, env.Home);
-        try { Guard(dir); }
-        catch (Exception e) when (FileIO.IsFileError(e)) { return; }
-        variables[EnvVar] = dir;
+        if (profile.McpShare != true || profile.IsGateway || !RunsOnToken(variables) || ApiVariable(variables) is not null
+            || HopperConfig.Known(env.Paths) is not { } config) return;
+        string dir;
+        try { Guard(dir = Store(config, env.Home), config, env); }
+        // Whatever is wrong with the store, the session starts.
+        catch (Exception) { return; }
+        variables[EnvVar] = variables[StartedWith] = dir;
         variables["DISABLE_LOGIN_COMMAND"] = "1";
         variables["DISABLE_LOGOUT_COMMAND"] = "1";
     }
 
+    /// <summary>What makes Claude Code use an API key or another server instead of the account's token, if set.</summary>
+    private static string? ApiVariable(Dictionary<string, string> variables) =>
+        Gateway.ApiVariables.FirstOrDefault(name => variables.GetValueOrDefault(name) is { Length: > 0 });
+
     /// <summary>This process runs inside a session that uses the shared store (set by <see cref="Apply"/>, inherited by hooks and tools).</summary>
     public static bool InSharedSession(HopperEnvironment env) =>
-        env.Vars.GetValueOrDefault(EnvVar) is { Length: > 0 } dir && HopperConfig.Known(env.Paths) is { } config
-            && HopperEnvironment.VariableComparer.Equals(dir, Store(config, env.Home));
+        env.Vars.GetValueOrDefault(EnvVar) is { Length: > 0 } dir && (dir == env.Vars.GetValueOrDefault(StartedWith)
+            || (HopperConfig.Known(env.Paths) is { } config && HopperEnvironment.VariableComparer.Equals(dir, Store(config, env.Home))));
 
-    /// <summary>SessionStart and Stop hooks. A hook has 10 seconds for all its work, so it does not wait long for the store.</summary>
+    /// <summary>
+    /// SessionStart and Stop hooks. A hook has 10 seconds for all its work, so it leaves the store alone after 5. Being ended in the middle
+    /// does no harm: files are replaced whole.
+    /// </summary>
     internal static void GuardIfShared(HopperEnvironment env)
     {
-        if (InSharedSession(env)) FileIO.Try(() => Guard(env.Vars[EnvVar], tries: 20));
+        if (!env.Vars.ContainsKey(EnvVar)) return;
+        var work = new Thread(() =>
+        {
+            try { if (InSharedSession(env) && HopperConfig.Known(env.Paths) is { } config) Guard(env.Vars[EnvVar], config, env, tries: 20); }
+            // The hook has its answer already.
+            catch (Exception) { }
+        }) { IsBackground = true };
+        work.Start();
+        work.Join(TimeSpan.FromSeconds(5));
     }
 
     // MARK: The guard
@@ -161,11 +199,11 @@ public static class McpShare
     private static JsonObject Only(JsonObject logins) => new() { [McpKey] = logins.DeepClone() };
     internal static bool Same(JsonObject a, JsonObject b) => FileIO.Sorted(a) == FileIO.Sorted(b);
 
-    private static T Locked<T>(string dir, int tries, Func<McpFileStore, T> body)
+    private static T Locked<T>(string dir, HopperConfig config, HopperEnvironment env, int tries, Func<McpFileStore, T> body)
     {
+        if (Unusable(dir, config, env) is { } why) throw new HopperException(why);
         if (Path.GetDirectoryName(dir) is { } parent) Directory.CreateDirectory(parent);
         Os.Files.MakePrivateFolder(dir);
-        if (Open(dir) is { } open) throw new HopperException(open);
         IDisposable? held;
         while ((held = Os.Files.TryLock(Path.Combine(dir, ".guard.lock"))) is null)
         {
@@ -176,7 +214,7 @@ public static class McpShare
     }
 
     /// <summary>Checks the store in <paramref name="dir"/> under a lock, for sessions on several profiles share it. Throws when it cannot: then it is not used.</summary>
-    public static List<string> Guard(string dir, int tries = 100) => Locked(dir, tries, Guard);
+    public static List<string> Guard(string dir, HopperConfig config, HopperEnvironment env, int tries = 100) => Locked(dir, config, env, tries, Guard);
 
     internal static List<string> Guard(IMcpStore store)
     {
@@ -194,7 +232,7 @@ public static class McpShare
     }
 
     /// <summary>The user wants the backup back in the store. Answers the servers.</summary>
-    public static List<string> Restore(string dir) => Locked(dir, 100, Restore);
+    public static List<string> Restore(string dir, HopperConfig config, HopperEnvironment env) => Locked(dir, config, env, 100, Restore);
 
     internal static List<string> Restore(IMcpStore store)
     {
@@ -205,12 +243,13 @@ public static class McpShare
         var saved = Logins(store.ReadBackup());
         if (saved.Count == 0) throw new HopperException("there are no MCP logins in the backup");
         value[McpKey] = saved.DeepClone();
+        value.Remove(AccountKey);
         if (!before.Matches(store.Read())) throw new HopperException("the shared MCP store changed while restoring; try again");
         store.Write(value);
         return Servers(value);
     }
 
-    public static void Clear(string dir) => Locked(dir, 100, store =>
+    public static void Clear(string dir, HopperConfig config, HopperEnvironment env) => Locked(dir, config, env, 100, store =>
     {
         store.RemoveBackup();
         store.RemoveStore();
@@ -227,15 +266,17 @@ public static class McpShare
             : HasToken(p, env) ? $"{p.Name}: shares MCP logins (runs on its setup-token; /login and /logout are off)"
             : $"{p.Name}: share is on, but it has no setup-token, so it keeps its own MCP logins. Run: sessionhopper login {p.Name} --token").ToList();
         var sharing = config.Profiles.Exists(p => p.McpShare == true);
-        if (sharing || showStore) lines.AddRange(Describe(Store(config, env.Home), env));
+        if (sharing || showStore) lines.AddRange(Describe(Store(config, env.Home), config, env));
+        if (sharing && ApiVariable(env.Vars) is { } name) lines.Add($"({name} is set here: sessions started here do not share)");
         if (sharing) lines.Add("(MCP logins a profile made before it shared stay in its own store: log in once more with /mcp in a shared session)");
         return lines;
     }
 
-    private static List<string> Describe(string dir, HopperEnvironment env)
+    private static List<string> Describe(string dir, HopperConfig config, HopperEnvironment env)
     {
-        var store = new McpFileStore(dir);
         List<string> lines = [$"store {env.Tilde(dir)} (file)"];
+        if (Unusable(dir, config, env) is { } why) return [.. lines, $"not used, each profile keeps its own MCP logins: {why}"];
+        var store = new McpFileStore(dir);
         JsonObject? current = null;
         try
         {
@@ -316,10 +357,19 @@ internal interface IMcpStore
 /// </summary>
 internal sealed class McpFileStore(string dir) : IMcpStore
 {
-    private readonly string file = Path.Combine(dir, ".credentials.json"), backup = Path.Combine(dir, "mcp-backup.json");
+    private readonly string file = Path.Combine(dir, McpShare.SignIns), backup = Path.Combine(dir, McpShare.SavedLogins);
 
     public McpContents Read() => Read(file) is not { } data ? new(McpKind.Missing)
-        : FileIO.JsonObject(data) is { } value ? McpContents.Of(value) : new(McpKind.Invalid);
+        : Parse(data) is { } value ? McpContents.Of(value) : new(McpKind.Invalid);
+
+    /// <summary>What cannot be written again (half a character in a text) counts as not valid, like what cannot be read.</summary>
+    private static JsonObject? Parse(byte[]? data)
+    {
+        var value = FileIO.JsonObject(data);
+        try { if (value is not null) FileIO.Sorted(value); }
+        catch (InvalidOperationException) { return null; }
+        return value;
+    }
 
     private static byte[]? Read(string path)
     {
@@ -328,7 +378,7 @@ internal sealed class McpFileStore(string dir) : IMcpStore
     }
 
     public void Write(JsonObject value) => Gateway.WritePrivate(Encoding.UTF8.GetBytes(FileIO.Sorted(value)), file);
-    public JsonObject? ReadBackup() => FileIO.JsonObject(Read(backup));
+    public JsonObject? ReadBackup() => Parse(Read(backup));
     public void WriteBackup(JsonObject value) => Gateway.WritePrivate(Encoding.UTF8.GetBytes(FileIO.Sorted(value)), backup);
     public void RemoveStore() => Os.Files.Remove(file);
     public void RemoveBackup() => Os.Files.Remove(backup);
