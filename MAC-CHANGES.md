@@ -13,3 +13,4 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Guide and other texts: the VS Code side panel moves by itself at a limit | `813ff76` | 2026-12-29 | done `7258f11` |
 | Shared MCP logins: sessions with an API key or address of their own, the store folder check, the store a session started with, and what `mcp restore` brings back | `0e30b4a` | 2026-12-29 | done `44e54d9` |
 | A `CLAUDE_CODE_OAUTH_TOKEN` from the shell stays with its profile when the profiles are reordered | `0e30b4a` | 2026-12-29 | no answer yet |
+| Version numbers and release texts of 1.34.1 | `2c1a25c`, `4dc2090` | 2026-12-29 | not for Windows: only the Mac app's version, texts and pictures |
