@@ -148,6 +148,7 @@ public sealed class FakeEngine : Engine
 {
     public bool Found { get; set; } = true;
     public Dictionary<string, bool?> Logins { get; } = new(StringComparer.Ordinal);
+    public Action<HopperEnvironment>? OnRefresh { get; set; }
     public Dictionary<string, string> RefreshFailures { get; } = new(StringComparer.Ordinal);
     public Warmup.TickResult Tick { get; set; } = new();
     public Exception? TickFails { get; set; }
@@ -172,6 +173,7 @@ public sealed class FakeEngine : Engine
     public override (List<string> Lines, bool Ok) RefreshUsage(Profile profile, HopperEnvironment env)
     {
         Note($"refresh {profile.Name}");
+        OnRefresh?.Invoke(env);
         return RefreshFailures.TryGetValue(profile.Name, out var why) ? ([why], false) : ([$"{profile.Name}: 5h 1%"], true);
     }
 

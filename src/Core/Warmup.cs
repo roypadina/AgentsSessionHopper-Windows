@@ -618,6 +618,7 @@ public static class Warmup
     public static TickResult Tick(HopperEnvironment env, Terminator stop, double? now = null, string? force = null,
         string source = "engine", TimeZoneInfo? cal = null)
     {
+        env = Gateway.MarkingCallerToken(env);
         var time = now ?? FileIO.Now();
         var output = new TickResult();
         using var held = Lock(env.Paths);

@@ -29,8 +29,9 @@ public sealed class UnixPlatformTests : IDisposable
     {
         using var c = P.StartHidden(exe, args, env ?? Env, folder);
         // Beside the reading: a pipe holds only 16 KB on a busy Mac, and a child that answers before it has read all stops at a full one.
-        _ = Task.Run(() => { c.Input.Write(B(input)); c.Input.Dispose(); });
+        var writer = Task.Run(() => { using (c.Input) c.Input.Write(B(input)); });
         var text = new StreamReader(c.Output).ReadToEnd();
+        if (input.Length > 0) writer.GetAwaiter().GetResult();
         Assert.NotNull(c.Wait(Patience.Span(10)));
         return text;
     }

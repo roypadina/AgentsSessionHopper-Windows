@@ -505,7 +505,8 @@ public sealed class AppModel : Observable
         {
             var chosen = onlyStale ? Warmup.GateProbes(profiles, Env, now) : profiles;
             // One by one, so that the lines of those that did not answer are known.
-            var failed = chosen.Select(p => Engine.RefreshUsage(p, Env)).Where(r => !r.Ok).SelectMany(r => r.Lines).Distinct().ToList();
+            var env = Gateway.MarkingCallerToken(Env);
+            var failed = chosen.Select(p => Engine.RefreshUsage(p, env)).Where(r => !r.Ok).SelectMany(r => r.Lines).Distinct().ToList();
             return Tuple.Create(chosen, failed);
         }, (r, problem) =>
         {

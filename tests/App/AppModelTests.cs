@@ -328,6 +328,23 @@ public sealed class AppModelTests
         Assert.DoesNotContain("tick", w.Engine.Calls);
     }
 
+    /// <summary>The profiles are read one by one: a reorder in between must not give the caller's token to another one.</summary>
+    [Fact]
+    public async Task TestTheCallersTokenKeepsItsProfileDuringARefresh()
+    {
+        using var w = Samples.World();
+        w.Env.Vars["CLAUDE_CODE_OAUTH_TOKEN"] = "made-up";
+        var owners = new List<string?>();
+        w.Engine.OnRefresh = env =>
+        {
+            owners.Add(Gateway.MarkingCallerToken(env).Vars.GetValueOrDefault(Gateway.TokenOwner));
+            w.Store(c => c.Profiles.Reverse());
+        };
+        await w.Model.RefreshUsage();
+        Assert.True(owners.Count > 1);
+        Assert.Single(owners.Distinct());
+    }
+
     [Fact]
     public async Task TestSpendIsAskedForWhenItIsOnAndNotTooOften()
     {

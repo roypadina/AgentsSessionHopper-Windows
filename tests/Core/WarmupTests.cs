@@ -330,6 +330,26 @@ public sealed class WarmupLaterTests
     }
 
     [Fact]
+    public void TestTheCallersTokenKeepsItsProfileWhenAPassIsReordered()
+    {
+        using var stub = new Stub();
+        var now = FileIO.Now();
+        var local = TimeZoneInfo.ConvertTime(DateTimeOffset.UnixEpoch.AddSeconds(now), Cal);
+        stub.Config(config =>
+        {
+            config.Profiles = [stub.Profile("wu-a"), stub.Profile("wu-b")];
+            config.Warmup = new WarmupSettings { Enabled = true, Mode = "fixed", Time = Warmup.Hhmm(local.Hour * 60 + local.Minute) };
+        });
+        stub.Reset = Math.Floor(now / 600) * 600 + Warmup.Window;
+        stub.Limits(new ProfileLimits(null, new LimitWindow(30, 4102444800), now - 7200));
+        FileIO.Encode(new ProfileLimits(null, new LimitWindow(30, 4102444800), now - 7200), stub.Env.Paths.Limits("wu-b"));
+        stub.Env.Vars["CLAUDE_CODE_OAUTH_TOKEN"] = "made-up";
+        stub.OnLaunch = () => stub.Config(config => config.Profiles.Reverse());
+        stub.Tick(now);
+        Assert.Equal(["made-up", null], stub.Launches.Select(l => l.Env!.GetValueOrDefault("CLAUDE_CODE_OAUTH_TOKEN")));
+    }
+
+    [Fact]
     public void TestTickSendsOnlyToDueClaudeProfilesRespectsCapAndPreview()
     {
         using var stub = new Stub();
@@ -454,6 +474,7 @@ public sealed class WarmupLaterTests
         internal HopperEnvironment Env { get; }
         internal List<FakeRunProcesses.Launch> Launches { get; } = [];
         internal double Reset { get; set; }
+        internal Action? OnLaunch { get; set; }
 
         internal Stub()
         {
@@ -461,6 +482,7 @@ public sealed class WarmupLaterTests
             stop = new Terminator(new FakeRunProcesses(launch =>
             {
                 Launches.Add(launch);
+                OnLaunch?.Invoke();
                 return new FakeRunChild((input, output, _) =>
                 {
                     input.CopyTo(Stream.Null);
