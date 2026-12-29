@@ -52,10 +52,15 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
   update. An open session keeps running with the version it started with. The
   tray app brings the command line up to date when it starts.
 
+## Different from the Mac
+
+- `McpShare` has only the file store: no Keychain, no size limit. The backup is `mcp-backup.json` beside Claude Code's own file. A store on a
+  network drive, or one others can open, is refused. The guard of a hook runs after the hook's own work and waits at most about 2 seconds.
+  `Claude.AuthEnvironment` asks about the profile's own account, so it leaves the shared store out. `Scripts/claude-store` and the workflow
+  "Claude store" show with made-up sign-ins what Claude Code for Windows does with the folder.
+
 ## Not on Windows
 
-- `McpShare`. The `mcp` verb answers "not available on Windows yet" with exit code
-  1. A config that has `mcpStore` keeps it.
 - `LiveUpdate`, which changes the engine of a running session on the Mac.
 
 ## Values
@@ -92,6 +97,7 @@ Known and left, as on the Mac: an older version that saves `config.json` drops t
 - Never start a `.cmd` or `.bat` with arguments, and never build a command line for a shell out of values. The only shell is `UserShell`, for
   commands the user wrote.
 - Never read, copy, print or log a sign-in, a token or a key. `<profile>/.credentials.json` is never opened.
+  Only `McpShare` opens one: that of the shared store, after the user turned sharing on.
 
 ## Tests
 

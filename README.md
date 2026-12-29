@@ -84,17 +84,51 @@ An open terminal keeps the PATH and shell settings it started with. Open a new
 terminal after turning the wrapper on or off, or after uninstalling. For building
 from source, see [Contributing](CONTRIBUTING.md).
 
+## Shared MCP logins (opt-in)
+
+Each profile normally keeps its own MCP logins (Atlassian, Slack, Notion, …), so
+you sign in to every MCP server once per profile. Profiles that run on a
+`claude setup-token` can share one store instead:
+
+```powershell
+sessionhopper login work --token       # makes a setup-token; paste it
+sessionhopper login work2 --token
+sessionhopper mcp share on work work2  # sign in to each server once with /mcp
+sessionhopper mcp status               # who shares, and the server names
+```
+
+- Each profile stays on its own Claude account, which comes only from its token.
+  The shared sessions point Claude Code at one folder, `.claude-mcp-store` in your
+  user folder. `mcp store <dir>` picks another one. It must be on this PC, private
+  to you and outside every profile folder.
+- This uses `CLAUDE_SECURESTORAGE_CONFIG_DIR`, a Claude Code setting that is not
+  documented. `sessionhopper doctor` checks that your `claude` still knows it.
+- `/login`, `/logout`, `claude auth login`, `claude auth logout` and
+  `claude setup-token` are off in those sessions. A logout there would delete the
+  MCP logins of all of them.
+- The store is checked before each launch, at session start and after each turn.
+  An account login in it is removed, and the MCP logins are backed up in a private
+  file beside it.
+- MCP logins you delete stay deleted. `sessionhopper mcp restore` puts them back
+  from the backup, and `sessionhopper mcp clear` deletes the store and the backup.
+  Restart open sessions to drop logins they still hold.
+- A profile without a setup-token keeps its own MCP logins, and an API-key profile
+  never gets the shared ones. A setup-token has no claude.ai connectors and no
+  Remote Control, so leave a profile that needs them out.
+
 ## Differences from the Mac app
 
-Shared MCP logins (`mcp share`) are unavailable. On Windows, sessions already
-open during an update keep running with the version they started with.
+On Windows, sessions already open during an update keep running with the version
+they started with.
 
 ## Privacy
 
 - **What it reads.** AgentsSessionHopper reads Claude Code profile settings,
   the account email from `.claude.json` when present, session transcripts for
   session details, and usage data from the status line and hooks. It checks sign-in
-  through `claude auth status`. It never opens `.credentials.json`.
+  through `claude auth status`. It never opens a profile's `.credentials.json`.
+  With [shared MCP logins](#shared-mcp-logins-opt-in) on, it opens the one in the
+  shared store.
 - **Servers.** Claude Code handles sign-in and sessions, including short usage
   refreshes and optional warm-up. With API-key spend enabled, the app sends the
   OpenRouter profile key to `openrouter.ai` or the Anthropic Admin key to
@@ -107,7 +141,9 @@ open during an update keep running with the version they started with.
   link between profiles.
 - **Secrets.** API keys, setup-tokens and optional ntfy secrets you give the app
   go in private files under `secrets` in the data folder. Windows Data
-  Protection API (DPAPI) encrypts them for your Windows account.
+  Protection API (DPAPI) encrypts them for your Windows account. Claude Code keeps
+  its sign-ins as plain text in a file. The shared MCP store and its backup are
+  such files, in a folder only you, Windows and administrators can open.
 - **Usage data, updates and reports.** Use **Settings → General** to manage
   update checks, automatic installation and anonymous usage data. A daily usage
   report uses a random ID and includes app and Windows versions, settings and
