@@ -197,6 +197,8 @@ try {
             if ($output -notmatch ('\A' + [regex]::Escape($first) + '\r?\n(.+\r?\n)*' + [regex]::Escape($fakeVersion) + '\r?\nsessionhopper 1\.0\.[012]\z')) {
                 throw "Unexpected probe output: $output"
             }
+            # As a person or a hook does it. Without a pause there is no moment in which the file can be replaced safely.
+            Start-Sleep -Milliseconds 500
             if (++$count -eq 1) { [IO.File]::WriteAllText("$phases/probing", '') }
             if ([DateTime]::UtcNow -ge $deadline) { throw 'The probe never received its stop signal.' }
         } until ([IO.File]::Exists("$phases/stop-probing"))

@@ -45,6 +45,24 @@ public sealed class ProcessTests : IDisposable
         t.Dispose();
     }
 
+    [Fact]
+    public void AProgramHasJustStartedForAMomentOnly()
+    {
+        var name = $"young-{Guid.NewGuid():N}.exe";
+        var file = Path.Combine(root, name);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), file);
+        var windows = (WindowsProcesses)P;
+        Assert.False(windows.JustStarted(3600, name));
+        using var running = System.Diagnostics.Process.Start(new ProcessStartInfo(file, ["-n", "60", "127.0.0.1"]) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
+        {
+            Assert.True(windows.JustStarted(3600, name));
+            Thread.Sleep(300);
+            Assert.False(windows.JustStarted(0.25, name));
+        }
+        finally { running.Kill(); running.WaitForExit(); }
+    }
+
     private Dictionary<string, string> Env(params (string, string)[] more)
     {
         var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

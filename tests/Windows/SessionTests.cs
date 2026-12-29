@@ -291,6 +291,8 @@ public class SessionTests
         Assert.True(File.Exists(stays.Files.Record));
         stays.Console.Program.Kill();
         t.Until("the end of claude", () => !t.Running().Any(p => p.Name.StartsWith("claude", StringComparison.OrdinalIgnoreCase)), 5);
+        // Else the next engine takes the session of the same id for one that was there before.
+        t.Until("the end of the engine", () => Sessions.Live(stays.Env.Paths).Count == 0, 5);
         // Its lock went with it.
         File.Delete(t["ready"]);
         var again = new Engine(t, TestFolder.FakeClaude, ["--resume", id]);

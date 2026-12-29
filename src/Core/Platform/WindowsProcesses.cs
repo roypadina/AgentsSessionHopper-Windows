@@ -80,6 +80,13 @@ internal sealed unsafe class WindowsProcesses : IProcesses
 
     public double? StartedAt(int pid) => StartTime(pid) is { } time ? (DateTime.FromFileTimeUtc(time) - DateTime.UnixEpoch).TotalSeconds : null;
 
+    /// <summary>One with such a file name, other than this one, started within the last <paramref name="seconds"/>.</summary>
+    internal bool JustStarted(double seconds, params string[] names)
+    {
+        var since = DateTime.UtcNow.AddSeconds(-seconds).ToFileTimeUtc();
+        return Snapshot().Any(p => p.Pid != Environment.ProcessId && names.Contains(p.Name, StringComparer.OrdinalIgnoreCase) && StartTime(p.Pid) > since);
+    }
+
     public IReadOnlyList<ProcessFact> All() => [.. Snapshot().Where(p => p.Pid != 0).Select(p => new ProcessFact(p.Pid, p.Parent, CommandLine(p.Pid) ?? p.Name))];
 
     /// <summary>Ids, who started them, and file names. The parent may be long gone, and its id somebody else's.</summary>

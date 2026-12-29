@@ -142,6 +142,7 @@ internal static unsafe partial class WindowsShellSetup
         {
             make(next);
             if (!File.Exists(next)) throw new IOException($"{next} is gone");
+            WaitForStarts();
             try { Os.Files.Take(next, at); return; }
             catch (Exception e) when (FileIO.IsFileError(e) && File.Exists(at)) { }
             Os.Files.Take(at, old);
@@ -154,6 +155,16 @@ internal static unsafe partial class WindowsShellSetup
         }
         finally { FileIO.Remove(next); }
         FileIO.Remove(old);
+    }
+
+    /// <summary>
+    /// A .NET program opens its own file once more, by name, while it starts. Replaced just then, it finds another version there and ends with
+    /// an error. So: a moment in which none of ours has just started, or after 3 seconds any moment.
+    /// </summary>
+    private static void WaitForStarts()
+    {
+        if (!OperatingSystem.IsWindows() || Os.Processes is not WindowsProcesses windows) return;
+        for (var until = Environment.TickCount64 + 3000; Environment.TickCount64 < until && windows.JustStarted(0.25, "claude.exe", "sessionhopper.exe");) Thread.Sleep(10);
     }
 
     private static string Stem(string at) => Path.Combine(Path.GetDirectoryName(at)!, Path.GetFileNameWithoutExtension(at));
