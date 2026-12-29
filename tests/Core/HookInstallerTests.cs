@@ -27,6 +27,36 @@ public sealed class HookInstallerTests
     public void OnlyTheWholeNameIsOurs(string command, bool ours) =>
         Assert.Equal(ours, HookInstaller.IsOurs(new JsonObject { ["command"] = command }, "statusline"));
 
+    [Theory]
+    [InlineData(@"echo C:\x\sessionhopper.exe hook", "hook", false)]
+    [InlineData("sessionhopper hook --profile work # mine", "hook", false)]
+    [InlineData("'sessionhopper' hook; other", "hook", false)]
+    [InlineData("sessionhopper statusline --guard-wait", "statusline", false)]
+    [InlineData("'sessionhopper-shim' hook", "hook", true)]
+    [InlineData("'/x/sessionhopper' hook --guard-wait", "hook", true)]
+    [InlineData("\"C:/Sample Tools/sessionhopper.exe\" statusline --profile work", "statusline", true)]
+    [InlineData("'C:/Sample'\\''s Tools/sessionhopper.exe' statusline --profile 'two words'", "statusline", true)]
+    [InlineData(@"& 'C:\Sample''s Tools\sessionhopper.exe' statusline --profile 'two words'", "statusline", true)]
+    public void TestOnlyEmittedCommandFormsBelongToUs(string command, string kind, bool ours)
+    {
+        Assert.Equal(ours, HookInstaller.IsOurs(new JsonObject { ["command"] = command }, kind));
+        Assert.Equal(ours, StatusLineBridge.IsOurs(command, kind));
+    }
+
+    [Fact]
+    public void TestProgramAndArgsMustHaveTheEmittedShape()
+    {
+        var entry = new JsonObject { ["command"] = @"C:\Sample Tools\sessionhopper.exe", ["args"] = new JsonArray("hook", "--guard-wait") };
+        Assert.True(HookInstaller.IsOurs(entry, "hook"));
+        entry["args"] = new JsonArray("hook", "--profile", "work", "extra");
+        Assert.False(HookInstaller.IsOurs(entry, "hook"));
+        entry["args"] = new JsonArray("hook");
+        entry["command"] = @"echo C:\x\sessionhopper.exe";
+        Assert.False(HookInstaller.IsOurs(entry, "hook"));
+        entry["command"] = "sessionhopper.cmd";
+        Assert.False(HookInstaller.IsOurs(entry, "hook"));
+    }
+
     [Fact]
     public void TestStatusLineUsesTheClaudeShell()
     {
@@ -167,6 +197,78 @@ public sealed class HookInstallerLaterTests : IDisposable
         Assert.Equal("*", FileIO.Str(group, "matcher"));
         var hook = Assert.IsType<JsonObject>(Assert.Single(FileIO.Arr(group, "hooks")!));
         Assert.Equal("sample-command", FileIO.Str(hook, "command"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestBusySettingsAreLeftAlone(bool install)
+    {
+        var profile = Setup("work", Original);
+        var path = Path.Combine(profile.Dir, "settings.json");
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var ex = Assert.Throws<HopperException>(() =>
+                install ? HookInstaller.Install(profile, box.Env) : HookInstaller.Uninstall(profile, box.Env));
+            Assert.EndsWith("settings.json cannot be read; nothing was changed", ex.Message);
+        }
+        Assert.Equal(Original, FileIO.ReadString(path));
+        Assert.False(Directory.Exists(box.Env.Paths.BackupsDir));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestUnreadableBackupIsKept(bool busy)
+    {
+        var profile = Setup("work", Original);
+        var env = box.Env;
+        HookInstaller.Install(profile, env);
+        var saved = env.Paths.SavedStatusLine(profile.Name);
+        if (busy)
+        {
+            using (File.Open(saved, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.Throws<HopperException>(() => HookInstaller.Uninstall(profile, env));
+            Assert.True(HookInstaller.IsInstalled(profile));
+            HookInstaller.Uninstall(profile, env);
+            Assert.True(JsonNode.DeepEquals(FileIO.JsonObject(Original), FileIO.JsonObject(FileIO.Read(Path.Combine(profile.Dir, "settings.json")))));
+            return;
+        }
+        FileIO.Write("{ broken", saved);
+        HookInstaller.Uninstall(profile, env);
+        Assert.True(File.Exists(saved));
+        Assert.False(HookInstaller.IsInstalled(profile));
+    }
+
+    [Theory]
+    [InlineData("uninstall")]
+    [InlineData("reinstall")]
+    [InlineData("bulk")]
+    public void TestTwoProfilesUseTheBackupNamedInTheWrapper(string operation)
+    {
+        if (operation == "bulk" && OperatingSystem.IsWindows()) Assert.Skip("Bulk removal probes the installed Windows shells.");
+        var first = Setup("first", Original);
+        var second = first with { Name = "second" };
+        var env = box.Env;
+        HookInstaller.Install(first, env);
+        FileIO.Write("""{"command":"stale-status"}""", env.Paths.SavedStatusLine(second.Name));
+
+        if (operation == "bulk")
+        {
+            new HopperConfig { Profiles = [second] }.Save(env.Paths);
+            var errors = new List<string>();
+            Assert.True(SessionHopper.Setup.RemoveTraces(env, _ => { }, errors.Add), string.Join("\n", errors));
+        }
+        else if (operation == "reinstall")
+        {
+            HookInstaller.Install(second, env);
+            Assert.Equal("sample-status", FileIO.Str(FileIO.JsonObject(FileIO.Read(env.Paths.SavedStatusLine(second.Name))), "command"));
+            Assert.Equal("sample-status", FileIO.Str(FileIO.JsonObject(FileIO.Read(env.Paths.SavedStatusLine(first.Name))), "command"));
+            HookInstaller.Uninstall(first, env);
+        }
+        else HookInstaller.Uninstall(second, env);
+
+        Assert.True(JsonNode.DeepEquals(FileIO.JsonObject(Original), FileIO.JsonObject(FileIO.Read(Path.Combine(first.Dir, "settings.json")))));
     }
 
     internal static void CreateFileLink(string link, string target)

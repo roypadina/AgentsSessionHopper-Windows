@@ -44,6 +44,19 @@ public static class Profiles
         return entry.StartsWith(".claude-", StringComparison.Ordinal) ? entry[8..] : entry[1..];
     }
 
+    /// <summary>Removes a profile from the list, leaving its folder and stored credentials in place.</summary>
+    public static string? Remove(string name, StatePaths paths)
+    {
+        using var held = Os.Files.Lock(paths.RemovedProfiles + ".lock");
+        var config = HopperConfig.Load(paths);
+        var profile = config.Profile(name) ?? throw new HopperException($"no profile named '{name}'");
+        config.Profiles.RemoveAll(p => p.Name == name);
+        var note = config.Save(paths);
+        if (Gateway.RecordRemoval(profile, paths)) return note;
+        const string unrecorded = "The removal could not be noted for sessions that are still open: end them, or a run started inside one can still use this profile's sign-in.";
+        return note is null ? unrecorded : note + "\n" + unrecorded;
+    }
+
     /// <summary>
     /// The login email Claude Code keeps in <c>.claude.json</c> (<c>oauthAccount.emailAddress</c>); not a credential.
     /// Claude Code reads <c>&lt;CLAUDE_CONFIG_DIR&gt;/.claude.json</c>, or <c>~/.claude.json</c> when the variable is unset.

@@ -446,6 +446,7 @@ public sealed class Supervisor
             childEnv["SESSIONHOPPER_LAUNCH"] = token;
             if (guarded) childEnv[IdleGuard.ScopeVar] = "1";
             if (ending.IsSet) return TerminatedExit;   // it came while no child ran (a move's pre-check)
+            var started = FileIO.IsoNow(fractionalSeconds: true);
             ITerminalChild child;
             try { child = Os.Processes.StartInTerminal(claude, args, childEnv, supervised: true); }
             catch (HopperException e)
@@ -470,16 +471,16 @@ public sealed class Supervisor
             current = profile;
             projects = Profiles.Projects(profile, env.Home);
             extraNoted = null;
-            WriteRecord(files, resumeID, child.Pid, profile.Name);
+            WriteRecord(files, resumeID, child.Pid, profile.Name, started);
             if (Finish(Watch(child, profile, order, files, resumeID, projects, relaunch: launches > 1, guarded, canRestart: request?.Trigger != "restart"),
                     profile, resumeID) is { } exit) return exit;
         }
     }
 
-    private void WriteRecord(SessionFiles files, string resumeID, int child, string profile)
+    private void WriteRecord(SessionFiles files, string resumeID, int child, string profile, string? started = null)
     {
         var me = Environment.ProcessId;
-        FileIO.Try(() => FileIO.Encode(new SessionRecord(files.Id, resumeID, me, child, profile, Cwd, FileIO.IsoNow(), Os.Processes.StartTime(me)), files.Record));
+        FileIO.Try(() => FileIO.Encode(new SessionRecord(files.Id, resumeID, me, child, profile, Cwd, started ?? FileIO.IsoNow(), Os.Processes.StartTime(me)), files.Record));
     }
 
     /// <summary>

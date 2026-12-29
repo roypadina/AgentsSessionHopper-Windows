@@ -119,6 +119,7 @@ public sealed record HopperEnvironment
 public readonly record struct StatePaths(string Root)
 {
     public string Config => Path.Combine(Root, "config.json");
+    internal string RemovedProfiles => Path.Combine(Root, "removed-profiles.json");
     public string Events => Path.Combine(Root, "events.jsonl");
     public string HoldAll => Path.Combine(Root, "hold-all");
     public string SessionsDir => Path.Combine(Root, "sessions");

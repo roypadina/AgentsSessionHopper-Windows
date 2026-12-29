@@ -71,8 +71,7 @@ internal sealed partial class CommandLine
             }
             case "remove":
                 if (profile is null) return Die("usage: sessionhopper profiles remove <name>");
-                config.Profiles.RemoveAll(p => p.Name == name);
-                Save();
+                if (Profiles.Remove(profile.Name, env.Paths) is { } note) Out(note);
                 Out($"Removed {name} from the list. Its folder and login are untouched.");
                 break;
             case "label":

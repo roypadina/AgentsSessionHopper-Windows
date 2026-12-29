@@ -174,6 +174,18 @@ public sealed class StatusLineTests : IDisposable
         Assert.Equal("local-cmd", FileIO.Str(StatusLineBridge.EffectiveUserStatusLine(cwd, profile, Paths), "command"));
     }
 
+    [Theory]
+    [InlineData("sessionhopper statusline --profile first", "saved")]
+    [InlineData("echo sessionhopper statusline", "echo sessionhopper statusline")]
+    public void EffectiveUserStatusLineRecognizesTheWrapperAndUsesItsProfile(string command, string expected)
+    {
+        var settings = new JsonObject { ["statusLine"] = new JsonObject { ["command"] = command } };
+        var path = box.Write("home/profile/settings.json", settings.ToJsonString());
+        var profile = new Profile("second", Path.GetDirectoryName(path)!, true);
+        FileIO.Write("""{"command":"saved"}""", Paths.SavedStatusLine("first"));
+        Assert.Equal(expected, FileIO.Str(StatusLineBridge.EffectiveUserStatusLine(box.Root, profile, Paths), "command"));
+    }
+
     [Fact]
     public void L08_ALowerSampleOfTheSameWindowKeepsTheHigherOne()
     {

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace SessionHopper.Cli;
 
 internal sealed partial class CommandLine
@@ -104,9 +106,11 @@ internal sealed partial class CommandLine
 
         var settings = config.Alerts;
         var ntfyText = "not set up";
-        if (settings.NtfyOn)
+        if (settings.NtfyOn && settings.NtfyTopic is { } topic)
         {
-            ntfyText = $"{settings.NtfyServer}/{settings.NtfyTopic}";
+            var text = new StringInfo(topic);
+            var preview = text.SubstringByTextElements(0, Math.Min(4, text.LengthInTextElements / 2));
+            ntfyText = $"{settings.NtfyServer}/{preview}…";
             if (settings.NtfyTokenFits && HasToken()) ntfyText += " (with an access token)";
         }
         Out("ntfy: " + ntfyText);

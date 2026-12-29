@@ -105,6 +105,9 @@ public sealed class ProfilesPageTests
         await p.Remove("work");
         Assert.Null(w.Stored.Profile("work"));
         Assert.True(Directory.Exists(w.Home(".claude-work")));
+        var removal = FileIO.ReadString(Path.Combine(w.Env.Paths.Root, "removed-profiles.json"));
+        Assert.NotNull(removal);
+        Assert.Contains("\"work\"", removal);
     }
 
     /// <summary>One whose name is taken, letter case aside, stays out: the files kept per profile would be the same ones.</summary>
@@ -415,7 +418,7 @@ public sealed class SetupTests
         var m = w.App.Welcome;
         Assert.Equal(new[] { Symbol.TrayWindow, Symbol.Swap, Symbol.Lock, Symbol.QuestionCircle }, m.Rows.Select(row => row.Symbol));
         Assert.Contains("let Setup make claude start it", m.Rows[1].Text);
-        Assert.All(new[] { "updates", "bug reports you submit", "usage data you can switch off in Settings" },
+        Assert.All(new[] { "updates", "reports you send", "usage data you can turn off" },
             text => Assert.Contains(text, m.Rows[2].Text));
         Assert.False(m.Support.Filled);
         Assert.True(m.Close.Filled);

@@ -400,9 +400,8 @@ public static partial class Setup
         List<Profile> listed = [];
         try { listed = HopperConfig.Load(env.Paths).Profiles; }
         catch (Exception e) when (FileIO.IsFileError(e)) { problem($"settings: {e.Message}"); }
-        // Two profiles can share a folder. The one that set us up there knows the user's own status line, so it goes first.
         var profiles = listed.Concat(Profiles.Discover(env.Home).Where(p => !listed.Any(l => Os.Files.Same(l.Dir, p.Dir))));
-        foreach (var profile in profiles.OrderByDescending(p => File.Exists(env.Paths.SavedStatusLine(p.Name))))
+        foreach (var profile in profiles)
             Try(profile.Name, () => HookInstaller.HasTraces(profile) ? HookInstaller.Uninstall(profile, env) : []);
         // Asked once: every PowerShell may take its time to answer, and the uninstaller waits a minute for all of this.
         if (Os.Processes is WindowsProcesses && Places(env) is { Refused: null } places) Try("terminals", () => WindowsShellSetup.Remove(places, keepProgram));

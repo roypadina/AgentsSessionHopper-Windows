@@ -6,9 +6,8 @@ namespace SessionHopper.App;
 
 /// <summary>
 /// What the app knows and does. It reads the engine's state folder again when a file in it changes and every two seconds, and writes the
-/// user's choices back through the same files the command line uses. No network and no sign-ins: only that folder, plus a tiny <c>claude -p</c>
-/// per profile whose usage is over 6 hours old, on Refresh, for an opt-in warm-up, or a cloud job the user asks for. The one exception is
-/// opt-in: API-key spend, read with the profiles' own keys and an optional Anthropic Admin key.
+/// user's choices back through the same files the command line uses. It asks the engine for login checks, usage refreshes, warm-up,
+/// cloud jobs, plugin installation, ntfy test alerts and optional API-key spend. The desktop kit handles updates, usage data and feedback.
 /// Everything here is called on the windows' thread. The work is done on others, and the result comes back there.
 /// </summary>
 public sealed class AppModel : Observable
@@ -715,7 +714,7 @@ public sealed class AppModel : Observable
     }
 
     /// <summary>Off the list only: the folder, its login and any stored key stay.</summary>
-    internal Task<Outcome> RemoveProfile(string name) => Update(c => c.Profiles.RemoveAll(p => p.Name == name));
+    internal Task<Outcome> RemoveProfile(string name) => Act(() => Profiles.Remove(name, Env.Paths));
 
     /// <summary>The default for its kind (Claude 1, API keys 10), without its own number.</summary>
     internal int DefaultPriority(Profile p) => Priority(p with { Priority = null });

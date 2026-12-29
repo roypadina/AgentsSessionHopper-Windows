@@ -4,6 +4,9 @@ namespace SessionHopper;
 
 public static class Words
 {
+    /// <summary>The Mac's <c>SettingsView.networkUse</c>, word for word: everything the app uses the network for.</summary>
+    public const string NetworkUse = "The app uses the network for updates, configured ntfy alerts, optional API-key spend, reports you send, and anonymous usage data you can turn off. Usage refresh, login checks, warm-up, cloud jobs and the optional skill install run through Claude Code.";
+
     private static bool Windows => Os.Processes is WindowsProcesses;
 
     public static string ThisComputer => Windows ? "this PC" : "this Mac";

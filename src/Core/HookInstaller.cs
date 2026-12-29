@@ -20,19 +20,20 @@ public static partial class HookInstaller
     /// <summary>Anything of ours is in its settings: also the hook alone, after the user chose another status line.</summary>
     public static bool HasTraces(Profile profile)
     {
-        if (IsInstalled(profile)) return true;
         var data = FileIO.Read(SettingsURL(profile));
         // Nobody can take them out of a broken file, and that has to be said.
         if (FileIO.JsonObject(data) is not { } settings) return data is not null && System.Text.Encoding.UTF8.GetString(data).Contains("sessionhopper", StringComparison.OrdinalIgnoreCase);
+        if (IsOurs(FileIO.Obj(settings, "statusLine"), "statusline")) return true;
         var groups = FileIO.Arr(FileIO.Obj(settings, "hooks"), "StopFailure");
-        return groups is not null && WithoutOurs(groups).ToJsonString() != groups.ToJsonString();
+        WithoutOurs(groups, out var removed);
+        return removed;
     }
 
     public static List<string> Install(Profile profile, HopperEnvironment env)
     {
         var (obj, did, path) = Load(profile, env);
         var hooks = FileIO.Obj(obj, "hooks") ?? new JsonObject();
-        var groups = WithoutOurs(FileIO.Arr(hooks, "StopFailure"));
+        var groups = WithoutOurs(FileIO.Arr(hooks, "StopFailure"), out _);
         var hook = new JsonObject { ["type"] = "command", ["timeout"] = 10 };
         if (OperatingSystem.IsWindows())
         {
@@ -53,14 +54,21 @@ public static partial class HookInstaller
         }
 
         var existing = FileIO.Obj(obj, "statusLine");
+        var destination = env.Paths.SavedStatusLine(profile.Name);
         if (!IsOurs(existing, "statusline"))
         {
             if (existing is not null)
             {
-                FileIO.Write(FileIO.Sorted(existing), env.Paths.SavedStatusLine(profile.Name));
+                FileIO.Write(FileIO.Sorted(existing), destination);
                 did.Add("your status line is kept and still shown");
             }
-            else FileIO.Remove(env.Paths.SavedStatusLine(profile.Name));
+            else RemoveReadableBackup(destination);
+        }
+        else if (StatusLineBridge.SavedStatusLine(existing, profile.Name, env.Paths) is { } previous && previous != destination)
+        {
+            // An open session may still use the old wrapper and its backup.
+            if (FileIO.Read(previous) is { } data) FileIO.Write(data, destination);
+            else RemoveReadableBackup(destination);
         }
         var ours = new JsonObject { ["type"] = "command", ["command"] = command };
         foreach (var key in new[] { "padding", "refreshInterval", "hideVimModeIndicator" })
@@ -74,36 +82,54 @@ public static partial class HookInstaller
     public static List<string> Uninstall(Profile profile, HopperEnvironment env)
     {
         var (obj, did, path) = Load(profile, env);
-        did.AddRange(TakeOut(obj, profile, env.Paths));
+        // A saved status line that is busy now is there in a moment: without it the user's own would not come back.
+        if (StatusLineBridge.SavedStatusLine(FileIO.Obj(obj, "statusLine"), profile.Name, env.Paths) is { } saved) ReadOrStop(saved);
+        did.AddRange(TakeOut(obj, profile, env.Paths, out var restored));
         Save(obj, path);
-        FileIO.Remove(env.Paths.SavedStatusLine(profile.Name));
+        if (restored is not null) RemoveReadableBackup(restored);
         return did;
     }
 
     /// <summary>The settings of <paramref name="profile"/> for another one: as they would be without us.</summary>
     internal static byte[] WithoutOurs(byte[] settings, Profile profile, StatePaths? paths)
     {
-        if (!HasTraces(profile) || FileIO.JsonObject(settings) is not { } obj) return settings;
-        TakeOut(obj, profile, paths);
+        if (FileIO.JsonObject(settings) is not { } obj || TakeOut(obj, profile, paths, out _).Count == 0) return settings;
         return System.Text.Encoding.UTF8.GetBytes(Text(obj));
     }
 
-    private static List<string> TakeOut(JsonObject obj, Profile profile, StatePaths? paths)
+    private static JsonObject? ReadBackup(string path) => FileIO.JsonObject(FileIO.Try(() => FileIO.Read(path)));
+
+    private static void RemoveReadableBackup(string path)
     {
+        if (ReadBackup(path) is not null) FileIO.Remove(path);
+    }
+
+    private static List<string> TakeOut(JsonObject obj, Profile profile, StatePaths? paths, out string? restored)
+    {
+        restored = null;
         var did = new List<string>();
         if (FileIO.Obj(obj, "hooks") is { } hooks)
         {
-            var groups = WithoutOurs(FileIO.Arr(hooks, "StopFailure"));
-            if (groups.Count == 0) hooks.Remove("StopFailure");
-            else hooks["StopFailure"] = groups;
-            if (hooks.Count == 0) obj.Remove("hooks");
-            did.Add("StopFailure hook removed");
+            var groups = WithoutOurs(FileIO.Arr(hooks, "StopFailure"), out var removed);
+            if (removed)
+            {
+                if (groups.Count == 0) hooks.Remove("StopFailure");
+                else hooks["StopFailure"] = groups;
+                if (hooks.Count == 0) obj.Remove("hooks");
+                did.Add("StopFailure hook removed");
+            }
         }
-        if (IsOurs(FileIO.Obj(obj, "statusLine"), "statusline"))
+        var statusLine = FileIO.Obj(obj, "statusLine");
+        if (IsOurs(statusLine, "statusline"))
         {
-            var saved = paths is { } p ? FileIO.JsonObject(FileIO.Read(p.SavedStatusLine(profile.Name))) : null;
+            var path = paths is { } p ? StatusLineBridge.SavedStatusLine(statusLine, profile.Name, p) : null;
+            var saved = path is null ? null : ReadBackup(path);
             if (saved is null) obj.Remove("statusLine");
-            else obj["statusLine"] = saved;
+            else
+            {
+                obj["statusLine"] = saved;
+                restored = path;
+            }
             did.Add(saved is null ? "status line removed" : "your status line restored");
         }
         return did;
@@ -113,16 +139,23 @@ public static partial class HookInstaller
     {
         if (!FileIO.Exists(profile.Dir)) throw new HopperException($"profile dir {profile.Dir} does not exist");
         var path = SettingsURL(profile);
-        if (FileIO.Read(path) is not { Length: > 0 } data) return (new(), [], path);
+        if (ReadOrStop(path) is not { Length: > 0 } data) return (new(), [], path);
         var obj = FileIO.JsonObject(data) ?? throw new HopperException($"{path} is not a JSON object; fix it first, nothing was changed");
         var backup = BackupSettings(data, profile, env.Paths.BackupsDir);
         return (obj, [$"backup: {env.Tilde(backup)}"], path);
     }
 
+    private static byte[]? ReadOrStop(string path)
+    {
+        try { return FileIO.Read(path); }
+        catch (Exception e) when (FileIO.IsFileError(e)) { throw new HopperException($"{path} cannot be read; nothing was changed"); }
+    }
+
     private static void Save(JsonObject obj, string path) => WriteSettings(obj, path);
 
-    private static JsonArray WithoutOurs(JsonArray? value)
+    private static JsonArray WithoutOurs(JsonArray? value, out bool removed)
     {
+        removed = false;
         if (value is null) return new();
         var groups = (JsonArray)value.DeepClone();
         for (var i = groups.Count - 1; i >= 0; i--)
@@ -131,25 +164,81 @@ public static partial class HookInstaller
             var count = hooks.Count;
             for (var j = count - 1; j >= 0; j--)
                 if (IsOurs(hooks[j] as JsonObject, "hook")) hooks.RemoveAt(j);
-            if (count > 0 && hooks.Count == 0) groups.RemoveAt(i);
+            if (hooks.Count == count) continue;
+            removed = true;
+            if (hooks.Count == 0) groups.RemoveAt(i);
         }
         return groups;
     }
 
-    internal static bool IsOurs(JsonObject? value, string kind)
+    internal static bool IsOurs(JsonObject? value, string kind) => OurCommand(value)?.Kind == kind;
+
+    internal static (string Kind, string? Profile)? OurCommand(JsonObject? value)
     {
-        if (FileIO.Str(value, "command") is not { } command) return false;
-        if (FileIO.Arr(value, "args") is { Count: > 0 } args
-            && args[0] is JsonValue arg && arg.TryGetValue<string>(out var verb) && verb == kind)
+        if (FileIO.Str(value, "command") is not { } command) return null;
+        if (value!.ContainsKey("args"))
         {
-            var exe = Path.GetFileNameWithoutExtension(command.Replace('\\', '/'));
-            if (exe.Equals("sessionhopper", StringComparison.OrdinalIgnoreCase)) return true;
+            if (FileIO.Arr(value, "args") is not { } args || !IsOurExecutable(command, literal: true)) return null;
+            var words = args.Select(n => n is JsonValue v && v.TryGetValue<string>(out var word) ? word : null).ToArray();
+            return words switch
+            {
+                ["hook" or "statusline"] => (words[0]!, null),
+                ["hook", "--guard-wait"] => ("hook", null),
+                ["hook" or "statusline", "--profile", { Length: > 0 } profile] => (words[0]!, profile),
+                _ => null,
+            };
         }
-        return Ours().Match(command) is { Success: true } match && match.Groups[1].Value == kind;
+        return OurCommand(command);
     }
 
-    /// <summary>Our program by its whole name, then what it is asked for: a tool of the user's with a longer name is not ours.</summary>
-    [GeneratedRegex(@"(?:^|[\\/'""\s])sessionhopper(?:\.exe)?['""]?\s+(hook|statusline)(?=\s|$)", RegexOptions.CultureInvariant)]
+    internal static (string Kind, string? Profile)? OurCommand(string? command)
+    {
+        if (command is null || Ours().Match(command) is not { Success: true } match) return null;
+        var powershell = match.Groups["ps"].Success;
+        var executable = Unquote(match.Groups[powershell ? "ps" : "exe"].Value, powershell);
+        var kind = match.Groups["kind"].Value;
+        if (!IsOurExecutable(executable, literal: false) || (match.Groups["wait"].Success && kind != "hook")) return null;
+        var profile = match.Groups["profile"];
+        return (kind, profile.Success ? Unquote(profile.Value, powershell) : null);
+    }
+
+    private static string Unquote(string word, bool powershell) => word[0] switch
+    {
+        '\'' => word[1..^1].Replace(powershell ? "''" : "'\\''", "'", StringComparison.Ordinal),
+        '"' => word[1..^1],
+        _ => word,
+    };
+
+    private static bool IsOurExecutable(string path, bool literal)
+    {
+        var normalized = path.Replace('\\', '/');
+        var name = Path.GetFileName(normalized);
+        // The program-and-args form takes a literal path. Paths with spaces are emitted as absolute paths.
+        if (literal && (path != path.Trim() || (path.Contains(' ') && !normalized.StartsWith('/')
+            && !(normalized.Length > 2 && char.IsAsciiLetter(normalized[0]) && normalized[1..3] == ":/")))) return false;
+        if (name.Equals("sessionhopper", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("sessionhopper.exe", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("sessionhopper-shim", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("sessionhopper-shim.exe", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!Path.IsPathFullyQualified(path)) return false;
+        try { return Path.GetFileName(HopperEnvironment.RealSelf(path)) == "sessionhopper"; }
+        catch (Exception e) when (FileIO.IsFileError(e) || e is ArgumentException or NotSupportedException) { return false; }
+    }
+
+    private const string PosixQuoted = """'(?:[^'\r\n]|'\\'')*'""";
+    private const string PowerShellQuoted = """'(?:[^'\r\n]|'')*'""";
+    private const string DoubleQuoted = """"
+        "[^"\r\n$`]*"
+        """";
+    private const string BarePath = """[^\s'";&|<>$`#]+""";
+    private const string BareProfile = """[^\s'";&|<>$`\\#]+""";
+
+    // A single invocation, including legacy POSIX and PowerShell status-line commands.
+    [GeneratedRegex("""\A[ \t]*(?:&[ \t]+(?<ps>""" + PowerShellQuoted + """)|(?<exe>"""
+        + PosixQuoted + "|" + DoubleQuoted + "|" + BarePath + """))[ \t]+(?<kind>hook|statusline)"""
+        + """(?:[ \t]+(?:(?<wait>--guard-wait)|--profile[ \t]+(?<profile>(?(ps)"""
+        + PowerShellQuoted + "|" + PosixQuoted + ")|" + DoubleQuoted + "|" + BareProfile + """)))?[ \t]*\z""",
+        RegexOptions.CultureInvariant)]
     private static partial Regex Ours();
 
     internal static string WindowsStatusLineCommand(string selfPath, string profile, string shell)

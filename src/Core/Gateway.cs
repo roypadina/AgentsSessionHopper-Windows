@@ -1,5 +1,8 @@
+using System.Globalization;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using SessionHopper.Platform;
 
 namespace SessionHopper;
@@ -151,6 +154,46 @@ public static class Gateway
     public static void MarkFull(Profile profile, double until, StatePaths paths, double now) =>
         FileIO.Try(() => LimitStore.Write(new ProfileLimits(null, null, now, new LimitWindow(100, until)), profile.Name, paths));
 
+    internal sealed record Removal([property: JsonRequired] string Name, [property: JsonRequired] double Time,
+        [property: JsonRequired] List<string> GatewayVariables);
+
+    // Profiles.Remove holds the ledger lock across the config save and this write.
+    internal static bool RecordRemoval(Profile profile, StatePaths paths)
+    {
+        var time = FileIO.Now();
+        return FileIO.Try(() =>
+        {
+            var variables = profile.IsGateway ? Environment(profile, "").Keys.Order(StringComparer.Ordinal).ToList() : [];
+            var records = FileIO.Decode<List<Removal>>(paths.RemovedProfiles) ?? [];
+            records.Add(new(profile.Name, time, variables));
+            var latest = records.OrderBy(r => r.Time).TakeLast(20).ToList();
+            WritePrivate(JsonSerializer.SerializeToUtf8Bytes(latest, CoreJson.Compact.TypeInfo<List<Removal>>()), paths.RemovedProfiles);
+        });
+    }
+
+    private static Removal? RemovalForSession(Dictionary<string, string> variables, StatePaths paths)
+    {
+        var name = variables.GetValueOrDefault("SESSIONHOPPER_PROFILE");
+        var id = variables.GetValueOrDefault("SESSIONHOPPER_SESSION_ID");
+        if (name is null || id is not { Length: 36 } || !Guid.TryParseExact(id, "D", out _)) return null;
+        var records = FileIO.Try(() => FileIO.Decode<List<Removal>>(paths.RemovedProfiles));
+        if (records is null) return null;
+
+        var files = paths.Session(id);
+        if (variables.TryGetValue("SESSIONHOPPER_LAUNCH", out var launch) && launch != FileIO.Try(() => FileIO.ReadString(files.Launch)))
+            return null;
+        var session = FileIO.Try(() => FileIO.Decode<SessionRecord>(files.Record));
+        if (session is null || session.Profile != name || session.Session != id || session.Child <= 0) return null;
+
+        const string seconds = "yyyy-MM-dd'T'HH:mm:ss";
+        if (!DateTimeOffset.TryParseExact(session.Started, [seconds + ".FFFFFFFK", seconds + "K"], CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var started)) return null;
+        var time = (started - DateTimeOffset.UnixEpoch).TotalSeconds;
+        var removal = records.Find(r => r.Name == name && r.Time >= time);
+        // Older records only named the second of the launch. A removal in that second is ambiguous.
+        return removal is not null && (session.Started.Contains('.') || removal.Time >= time + 1) ? removal : null;
+    }
+
     /// <param name="share">Then an opted-in token profile gets the shared MCP login store (<see cref="McpShare.Apply"/>).</param>
     public static void ApplyClaudeToken(ref Dictionary<string, string> variables, Profile profile, HopperEnvironment env, bool share = true)
     {
@@ -163,7 +206,10 @@ public static class Gateway
         }
 
         // Started inside one of our API-key sessions: its key would win over this profile's account.
-        if (variables.TryGetValue("SESSIONHOPPER_PROFILE", out var name) && HopperConfig.Known(env.Paths)?.Profile(name) is { IsGateway: true } inside)
+        var removal = RemovalForSession(variables, env.Paths);
+        if (removal is not null)
+            foreach (var key in removal.GatewayVariables) variables.Remove(key);
+        else if (variables.TryGetValue("SESSIONHOPPER_PROFILE", out var name) && HopperConfig.Known(env.Paths)?.Profile(name) is { IsGateway: true } inside)
             foreach (var key in Environment(inside, "").Keys) variables.Remove(key);
 
         string? own = null;
@@ -178,7 +224,7 @@ public static class Gateway
         {
             // The caller's token stays with its marked profile, or the first Claude profile if unmarked.
             var owns = variables.TryGetValue(TokenOwner, out var owner) ? owner == profile.Name : OwnsEnvToken(profile, env);
-            if (!owns) variables.Remove(token);
+            if (!owns || (removal is not null && owner == removal.Name)) variables.Remove(token);
             if (variables.GetValueOrDefault(token) is { Length: > 0 }) variables[TokenOwner] = profile.Name;
             else variables.Remove(TokenOwner);
         }

@@ -13,7 +13,7 @@ namespace SessionHopper;
     [
         typeof(CoreJsonList<Profile>), typeof(CoreJsonList<AlertRecord>), typeof(CoreJsonList<WarmupState.Send>),
         typeof(CoreJsonList<Warmup.Row>), typeof(CoreJsonList<SessionRecord>), typeof(CoreJsonList<LiveSession>),
-        typeof(CoreJsonList<HopperEvent>), typeof(CoreJsonList<string>),
+        typeof(CoreJsonList<HopperEvent>), typeof(CoreJsonList<string>), typeof(CoreJsonList<Gateway.Removal>),
         typeof(CoreJsonDictionary<string>), typeof(CoreJsonDictionary<AlertRule>),
         typeof(CoreJsonDictionary<Dictionary<string, AlertRule>>), typeof(CoreJsonDictionary<Alerts.Memory>),
         typeof(CoreJsonDictionary<ProfileLimits>), typeof(CoreJsonDictionary<ProfileSample>),
@@ -35,6 +35,8 @@ namespace SessionHopper;
 [JsonSerializable(typeof(LimitWindow))]
 [JsonSerializable(typeof(ProfileLimits))]
 [JsonSerializable(typeof(SessionRecord))]
+[JsonSerializable(typeof(Gateway.Removal))]
+[JsonSerializable(typeof(List<Gateway.Removal>))]
 [JsonSerializable(typeof(PendingMove))]
 [JsonSerializable(typeof(Suggestion))]
 [JsonSerializable(typeof(LiveSession))]

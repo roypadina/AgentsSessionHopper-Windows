@@ -59,15 +59,19 @@ put `&` before the quoted path.
 When the first release is ready, download **AgentsSessionHopper-Setup.exe** from
 the [Releases page](https://github.com/roypadina/AgentsSessionHopper-Windows/releases).
 Run it and open **AgentsSessionHopper** from Start. Setup installs for your Windows
-account and leaves the optional terminal wrapper off.
+account and leaves the optional terminal wrapper off. On a first install with
+usage reporting available, clear the anonymous usage data checkbox to opt out.
+Setup saves that choice locally for the tray app.
 
 The setup is unsigned. Windows SmartScreen may say **Windows protected your PC**.
 If you trust the download, choose **More info → Run anyway** when that option is
 available. Smart App Control can block unsigned apps without a **Run anyway**
 option.
 
-Use **Settings → General → Software Update** or **Check for Updates…** in About.
-You can also run a newer setup over the existing installation. The tray app
+Release builds check for updates daily by default. Change automatic checks or
+enable automatic downloads and installation in **Settings → General → Software
+Update**. In About, **Check for Updates…** checks on demand. You can also run a
+newer setup over the existing installation. The tray app
 closes and starts again. Open Claude Code sessions continue with the version that
 started them, and new sessions use the updated command. If the new tray app exits
 with an error during setup's startup check, setup restores the previous version
@@ -119,8 +123,8 @@ sessionhopper mcp status               # who shares, and the server names
 
 ## Differences from the Mac app
 
-On Windows, sessions already open during an update keep running with the version
-they started with.
+On Windows, automatic update checks start enabled in release builds. Sessions
+already open during an update keep running with the version they started with.
 
 ## Privacy
 
@@ -130,12 +134,19 @@ they started with.
   through `claude auth status`. It never opens a profile's `.credentials.json`.
   With [shared MCP logins](#shared-mcp-logins-opt-in) on, it opens the one in the
   shared store.
-- **Servers.** Claude Code handles sign-in and sessions, including short usage
-  refreshes and optional warm-up. With API-key spend enabled, the app sends the
-  OpenRouter profile key to `openrouter.ai` or the Anthropic Admin key to
-  `api.anthropic.com` for the configured providers. With
-  ntfy enabled, it sends alert text, a short PC name and a log path to the
-  configured server and topic, with an optional fallback.
+- **Claude Code.** Claude Code handles sessions, login checks, sign-in and
+  `setup-token`, and connects to the account's service or configured API gateway.
+  Usage comes from the status line and hooks. The app also runs a short Haiku
+  request for stale or missing usage and when you choose Refresh. Opt-in warm-up
+  sends a similar request. Cloud warm-up jobs use Claude Code to manage
+  Claude.ai scheduled tasks. The optional skill install uses Claude Code to
+  fetch the plugin from its GitHub marketplace.
+- **Phone alerts.** The app and CLI send enabled ntfy alerts to the configured
+  server and topic, with an optional fallback. Alerts include their text, event
+  ID, short PC name and log path. Clear the topic to turn off delivery.
+- **API-key spend.** If you turn on **Settings → General → API-Key Spend**, the
+  app uses the OpenRouter profile key at `openrouter.ai/api/v1/key` or the
+  Anthropic Admin key at `api.anthropic.com` to check spend.
 - **Local files.** `%LOCALAPPDATA%\AgentsSessionHopper` holds settings, usage
   snapshots, session records and event and alert logs. Claude Code keeps
   conversation history in the profiles' `projects` folder, which Setup can
@@ -145,12 +156,22 @@ they started with.
   Protection API (DPAPI) encrypts them for your Windows account. Claude Code keeps
   its sign-ins as plain text in a file. The shared MCP store and its backup are
   such files, in a folder only you, Windows and administrators can open.
-- **Usage data, updates and reports.** Use **Settings → General** to manage
-  update checks, automatic installation and anonymous usage data. A daily usage
-  report uses a random ID and includes app and Windows versions, settings and
-  counts. It never includes profile names, folders, keys, prompts or ntfy topics.
-  Turning it off deletes the ID. You can send a bug report or feature request from
-  **About** without an account in builds with the reporting service enabled.
+- **Updates.** The tray app fetches its configured release feed and verifies its
+  signature. When an update is installed manually or automatically, the app
+  downloads and verifies a GitHub release installer. The setup program installs
+  the files already in the download.
+- **Anonymous usage data.** Builds with the reporting service send a daily report
+  to the feedback relay by default, starting after at least 24 hours. It includes
+  a random ID, app version and build, Windows version, processor architecture,
+  language, an install age range, settings and counts, and which other apps from
+  the same developer are installed. It never includes profile names, folders,
+  keys, prompts or ntfy topics. Turn it off in **Settings → General → Usage
+  Data** to delete the ID. **Last report** shows what was sent.
+- **Bug reports and feature requests.** When you send one from About, the feedback
+  relay receives what you wrote, the time the form was open, and any app and
+  system details you leave checked. Reports become public GitHub issues. Builds
+  without the relay open the prefilled GitHub form in your browser. You can also
+  choose that option in builds with the relay.
 
 ## Source and history
 

@@ -115,8 +115,11 @@ internal sealed partial class CommandLine
           sessionhopper shim [claude args...]       for cmux/IDEs: interactive runs are supervised, the rest
                                                   go straight to claude ({{CliWords.ShimNameHelp}})
 
-        Not affiliated with Anthropic. It starts the unmodified `claude`, never reads your Claude login, and makes
-        no network requests of its own (`refresh` and warm-up run `claude`, one small request per profile). A key or setup-token you store with `profiles key` is handed only to that profile's `claude` (and, with API-key spend on in the app, an OpenRouter key also to OpenRouter's key-usage endpoint).
+        Not affiliated with Anthropic. The CLI sends configured ntfy alerts and starts the unmodified `claude`
+        for sessions, sign-in, usage refresh, login checks, warm-up, cloud jobs and the optional skill install. It never
+        reads your Claude login (with `mcp share` on, it keeps account logins out of the shared store). {{Words.NetworkUse}}
+        The key or setup-token you store with `profiles key` goes to that profile's `claude`. With API-key spend on,
+        the app also uses an OpenRouter profile key for OpenRouter's key-usage endpoint.
         """);
         return 0;
     }

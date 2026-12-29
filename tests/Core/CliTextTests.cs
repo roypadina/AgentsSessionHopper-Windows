@@ -50,7 +50,7 @@ public sealed class CliTextTests : IDisposable
         {
             var cli = Path.Combine(dir.FullName, "src", "Cli");
             if (File.Exists(Path.Combine(cli, "Cli.csproj")))
-                return Path.Combine(cli, "bin", configuration, output.Name, "sessionhopper");
+                return Path.Combine(cli, "bin", configuration, output.Name, OperatingSystem.IsWindows() ? "sessionhopper.exe" : "sessionhopper");
         }
         throw new InvalidOperationException("Build the Windows solution before running the CLI tests.");
     }
@@ -63,13 +63,22 @@ public sealed class CliTextTests : IDisposable
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
             UseShellExecute = false,
         };
         foreach (var arg in args) start.ArgumentList.Add(arg);
         start.Environment.Clear();
         foreach (var name in new[] { "DOTNET_ROOT", "DOTNET_ROOT_ARM64", "DOTNET_ROOT_X64" })
             if (Environment.GetEnvironmentVariable(name) is { } value) start.Environment[name] = value;
-        start.Environment["HOME"] = HomeDir;
+        if (OperatingSystem.IsWindows())
+        {
+            if (Environment.GetEnvironmentVariable("SystemRoot") is { } systemRoot) start.Environment["SystemRoot"] = systemRoot;
+            start.Environment["USERPROFILE"] = HomeDir;
+            start.Environment["TEMP"] = root;
+            start.Environment["TMP"] = root;
+        }
+        start.Environment["HOME"] = root;
         start.Environment["TMPDIR"] = root;
         start.Environment["PATH"] = root;
         start.Environment["SHELL"] = "/bin/zsh";
@@ -90,6 +99,117 @@ public sealed class CliTextTests : IDisposable
             throw new TimeoutException($"sessionhopper {string.Join(' ', args)}");
         }
         return (process.ExitCode, stdout.GetAwaiter().GetResult(), stderr.GetAwaiter().GetResult());
+    }
+
+    [Theory]
+    [InlineData("demo-private-test-topic", "demo…")]
+    [InlineData("abcd", "ab…")]
+    [InlineData("x", "…")]
+    public void TestAlertsStatusAbbreviatesTheTopic(string topic, string preview)
+    {
+        var config = HopperConfig.Load(Paths);
+        config.Alerts.NtfyServer = "https://example.invalid";
+        config.Alerts.NtfyTopic = topic;
+        config.Alerts.NtfyTokenServer = "https://other.example.invalid";
+        config.Save(Paths);
+        var result = Run(["alerts", "status"]);
+        Assert.Equal(0, result.Code);
+        Assert.Equal($"ntfy: https://example.invalid/{preview}", result.Stdout.Split('\n')[0].TrimEnd('\r'));
+        Assert.Empty(result.Stderr);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestARemovedProfilesVariablesStayWithTheOldSession(bool gateway)
+    {
+        var config = HopperConfig.Load(Paths);
+        var dir = Path.Combine(HomeDir, ".claude");
+        var removed = new Profile("work", dir, true, kind: gateway ? Gateway.OpenRouter : null,
+            models: gateway ? new() { ["opus"] = "vendor/model" } : null);
+        var target = new Profile("work", dir, true) { KeyFile = Path.Combine(root, "no-key") };
+        config.Profiles.Add(removed);
+        config.Save(Paths);
+
+        var id = Guid.NewGuid().ToString();
+        var files = Paths.Session(id);
+        var record = new SessionRecord(id, id, 1, 2, "work", Work, "2000-01-01T00:00:00.123Z");
+        FileIO.Encode(record, files.Record);
+        FileIO.Write("current", files.Launch);
+        var vars = gateway ? Gateway.Environment(removed, "made-up-key") : new Dictionary<string, string>(HopperEnvironment.VariableComparer);
+        if (!gateway)
+        {
+            vars[Gateway.TokenOwner] = "work";
+            vars["CLAUDE_CODE_OAUTH_TOKEN"] = "made-up-key";
+        }
+        vars["SESSIONHOPPER_PROFILE"] = "work";
+        vars["SESSIONHOPPER_SESSION_ID"] = id;
+        vars["SESSIONHOPPER_LAUNCH"] = "current";
+        var env = new HopperEnvironment(HomeDir, Paths.Root, ProgramPath(), vars: vars);
+
+        var keyName = gateway ? "ANTHROPIC_AUTH_TOKEN" : "CLAUDE_CODE_OAUTH_TOKEN";
+        Dictionary<string, string> Child(Profile profile) =>
+            LaunchPlan.ChildEnvironment(env.Vars, profile, Guid.NewGuid().ToString(), env, userStatusCommand: null);
+        Assert.Equal(0, Run(["profiles", "label", "work", "Office"]).Code);
+        var renamed = Assert.IsType<Profile>(HopperConfig.Load(Paths).Profile("work"));
+        Assert.Equal("Office", renamed.Label);
+        Assert.Equal("made-up-key", Child(renamed)[keyName]);
+
+        var result = Run(["profiles", "remove", "work"]);
+        Assert.True(result.Code == 0, result.Stderr);
+        Assert.Null(HopperConfig.Load(Paths).Profile("work"));
+        config.Profiles = [target with { Label = "New display name" }];
+        config.Save(Paths);
+        var child = Child(target);
+        Assert.False(child.ContainsKey(keyName));
+        if (gateway)
+        {
+            Assert.False(child.ContainsKey("ANTHROPIC_BASE_URL"));
+            Assert.False(child.ContainsKey("ANTHROPIC_DEFAULT_OPUS_MODEL"));
+        }
+
+        var history = Path.Combine(Paths.Root, "removed-profiles.json");
+        var data = Assert.IsType<string>(FileIO.ReadString(history));
+        Assert.DoesNotContain("made-up-key", data);
+        var row = Assert.IsType<JsonObject>(Assert.Single(Assert.IsType<JsonArray>(JsonNode.Parse(data))));
+        Assert.Equal("work", FileIO.Str(row, "name"));
+        Assert.True(FileIO.Num(row, "time") > 0);
+        Assert.Equal(gateway ? Gateway.Environment(removed, "").Keys.Order(StringComparer.Ordinal) : [],
+            FileIO.Arr(row, "gatewayVariables")!.Select(n => n!.GetValue<string>()));
+        if (OperatingSystem.IsWindows()) Assert.Empty(Os.Files.OthersWithAccess(history)!);
+        else Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(history));
+
+        // A newer session, a different launch, and an independent shell all keep their own variables.
+        FileIO.Encode(record with { Started = "2099-01-01T00:00:00.123Z" }, files.Record);
+        Assert.Equal("made-up-key", Child(target)[keyName]);
+        FileIO.Encode(record, files.Record);
+        env.Vars["SESSIONHOPPER_LAUNCH"] = "other";
+        Assert.Equal("made-up-key", Child(target)[keyName]);
+        env.Vars.Remove("SESSIONHOPPER_SESSION_ID");
+        env.Vars.Remove("SESSIONHOPPER_PROFILE");
+        env.Vars.Remove(Gateway.TokenOwner);
+        Assert.Equal("made-up-key", Child(target)[keyName]);
+
+        var explicitKey = removed with { Kind = Gateway.OpenRouter, KeyFile = Path.Combine(root, "explicit-key") };
+        Gateway.StoreKey("made-up-explicit-key", explicitKey, env);
+        env.Vars["SESSIONHOPPER_PROFILE"] = "work";
+        env.Vars["SESSIONHOPPER_SESSION_ID"] = id;
+        env.Vars["SESSIONHOPPER_LAUNCH"] = "current";
+        Assert.Equal("made-up-explicit-key", Child(explicitKey)["ANTHROPIC_AUTH_TOKEN"]);
+    }
+
+    [Fact]
+    public void ARemovalThatCannotBeNotedIsSaidAndTakesEveryEntry()
+    {
+        var config = HopperConfig.Load(Paths);
+        var work = new Profile("work", Path.Combine(HomeDir, ".claude-work"), true);
+        config.Profiles = [work, work];
+        config.Save(Paths);
+        Directory.CreateDirectory(Path.Combine(Paths.Root, "removed-profiles.json"));   // in the file's place: it cannot be read or replaced
+        var result = Run(["profiles", "remove", "work"]);
+        Assert.Equal(0, result.Code);
+        Assert.Contains("could not be noted", result.Stdout);
+        Assert.Empty(HopperConfig.Load(Paths).Profiles);
     }
 
     private void AddProfiles(params string[] names)

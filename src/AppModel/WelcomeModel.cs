@@ -31,7 +31,7 @@ public sealed class WelcomeModel : Observable
         new(Symbol.Swap, "Start Claude Code with sessionhopper.",
             "Run sessionhopper instead of claude, or let Setup make claude start it. Near a limit you are asked whether to continue on another profile. Nothing moves until you confirm, except in the VS Code side panel, which moves by itself at a limit."),
         new(Symbol.Lock, "Your logins stay yours.",
-            "It never reads your Claude login. The app checks for updates, sends the bug reports you submit and anonymous usage data you can switch off in Settings, and uses the network for any ntfy alerts or API-key spend checks you turn on. A usage refresh or opt-in warm-up runs `claude`. Use it only with accounts that are yours."),
+            Words.NetworkUse + " Use it only with accounts that are yours."),
         new(Symbol.QuestionCircle, "Icon missing?",
             "Open AgentsSessionHopper again from the Start menu to get Settings. Windows can hide the icon behind the taskbar arrow. Drag it out to keep it in sight."),
     ];

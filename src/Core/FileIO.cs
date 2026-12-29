@@ -115,10 +115,13 @@ internal static class FileIO
     internal static double Now() => (DateTimeOffset.UtcNow - DateTimeOffset.UnixEpoch).TotalSeconds;
 
     /// <summary>"2026-12-27T23:15:04+02:00", and "Z" at offset zero, as Swift's ISO8601DateFormatter writes it.</summary>
-    internal static string IsoNow()
+    internal static string IsoNow(bool fractionalSeconds = false)
     {
         var now = DateTimeOffset.Now;
-        return now.ToString(now.Offset == TimeSpan.Zero ? "yyyy-MM-dd'T'HH:mm:ss'Z'" : "yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+        const string seconds = "yyyy-MM-dd'T'HH:mm:ss";
+        var fraction = fractionalSeconds ? ".fffffff" : "";
+        var zone = now.Offset == TimeSpan.Zero ? "'Z'" : "zzz";
+        return now.ToString(seconds + fraction + zone, CultureInfo.InvariantCulture);
     }
 
     /// <summary>Compact JSON with the keys in order, at every depth.</summary>

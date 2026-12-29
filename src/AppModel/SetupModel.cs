@@ -178,7 +178,7 @@ public sealed class SetupModel : Observable
     [
         (Symbol.Check, "Starts the official, unmodified `claude`, one config folder per account."),
         (Symbol.Check, "Never reads your Claude login or Claude Code's sign-in files (unless you turn on shared MCP logins); it keeps only secrets you give it."),
-        (Symbol.Check, "Makes no network requests of its own (besides ntfy alerts and API-key spend you turn on, the update check, the bug reports you send, and anonymous usage data you can switch off in Settings). Usage comes from Claude Code's status line, or a tiny `claude -p` refresh (one small request on that account; opt-in warm-up sends the same)."),
+        (Symbol.Check, Words.NetworkUse),
         (Symbol.PersonCheck, "Use it only with accounts that are yours, never shared with anyone."),
     ];
 

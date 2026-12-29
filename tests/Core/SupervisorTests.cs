@@ -80,6 +80,19 @@ public sealed class SupervisorTests : IDisposable
         return EventLog.Read(env.Paths).Single(e => e.Type == "cancelled");
     }
 
+    [Fact]
+    public void ALaunchedSessionRecordsItsStartWithFractionalSeconds()
+    {
+        var before = DateTimeOffset.UtcNow;
+        Session(files =>
+        {
+            var record = Assert.IsType<SessionRecord>(FileIO.Decode<SessionRecord>(files.Record));
+            Assert.Contains(".", record.Started);
+            var started = DateTimeOffset.Parse(record.Started, System.Globalization.CultureInfo.InvariantCulture);
+            Assert.InRange(started, before, DateTimeOffset.UtcNow);
+        });
+    }
+
     /// <summary>F-09: <c>claude</c> goes away between the last look and the start.</summary>
     [Fact]
     public void AStartThatFailsAfterAMoveSaysHowToGoOn()

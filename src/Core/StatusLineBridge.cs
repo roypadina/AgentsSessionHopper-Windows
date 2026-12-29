@@ -32,7 +32,7 @@ public static class StatusLineBridge
     {
         if (env.Vars.GetValueOrDefault("SESSIONHOPPER_USER_STATUSLINE") is { Length: > 0 } command) return command;
         if (env.Vars.ContainsKey("SESSIONHOPPER_PROFILE") || installedProfile is null) return null;
-        var saved = FileIO.JsonObject(FileIO.Read(env.Paths.SavedStatusLine(installedProfile)));
+        var saved = FileIO.JsonObject(FileIO.Try(() => FileIO.Read(env.Paths.SavedStatusLine(installedProfile))));
         return FileIO.Str(saved, "command") is { Length: > 0 } value ? value : null;
     }
 
@@ -47,14 +47,22 @@ public static class StatusLineBridge
         foreach (var path in candidates)
         {
             if (FileIO.Obj(FileIO.JsonObject(FileIO.Read(path)), "statusLine") is not { } statusLine) continue;
-            return IsOurs(FileIO.Str(statusLine, "command"), kind: "statusline")
-                ? FileIO.JsonObject(FileIO.Read(paths.SavedStatusLine(profile.Name))) : statusLine;
+            if (!HookInstaller.IsOurs(statusLine, "statusline")) return statusLine;
+            var saved = SavedStatusLine(statusLine, profile.Name, paths);
+            return saved is null ? null : FileIO.JsonObject(FileIO.Try(() => FileIO.Read(saved)));
         }
         return null;
     }
 
-    internal static bool IsOurs(string? command, string kind) => command is not null
-        && command.Contains("sessionhopper", StringComparison.Ordinal) && command.Contains(" " + kind, StringComparison.Ordinal);
+    internal static string? SavedStatusLine(JsonObject? wrapper, string fallback, StatePaths paths)
+    {
+        if (HookInstaller.OurCommand(wrapper) is not { Kind: "statusline" } ours) return null;
+        var name = ours.Profile ?? fallback;
+        return name.Length == 0 || name.IndexOfAny(['/', '\\', ':', '\0']) >= 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            ? null : paths.SavedStatusLine(name);
+    }
+
+    internal static bool IsOurs(string? command, string kind) => HookInstaller.OurCommand(command)?.Kind == kind;
 
     private static string Percent(double value) => Math.Round(value, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture);
 }
