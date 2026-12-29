@@ -2,6 +2,7 @@
 #define AppSlug "agentssessionhopper-windows"
 #define AppFolder "AgentsSessionHopper"
 #define AppExe "AgentsSessionHopper.exe"
+#define AppIcon "src\App\Resources\AppIcon.ico"
 #define AppId "{17EA4840-D9B3-4DDF-AD30-1B63FB01EB84}"
 #define Publisher "Roy Padina"
 #define RepoUrl "https://github.com/roypadina/AgentsSessionHopper-Windows"
