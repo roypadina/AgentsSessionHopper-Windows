@@ -25,3 +25,4 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Two profiles on one folder: removing the hooks under either name brings back the status line | `a0504c3` | 2026-12-29 | no answer yet |
 | Runs from an open session after its profile was removed | `bd87d9e` | 2026-12-29 | no answer yet |
 | `alerts status` shows only the start of the ntfy topic | `bd87d9e` | 2026-12-29 | no answer yet |
+| A typed report (bug or feature request) is back after a quit, an update or a crash | `e3e5469` | 2026-12-29 | no answer yet |
