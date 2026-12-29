@@ -34,6 +34,8 @@ public sealed class HopperApp
     public WelcomeModel Welcome { get; }
     public AboutModel About { get; }
 
+    internal void SettingsOpened() => outside.Count("settingsOpened");
+
     /// <summary>Reads the state for the first time and starts everything that runs by itself. The very first time it opens the welcome window.</summary>
     /// <param name="silent">Windows started it at sign-in, or an update did in the background: no window opens, and Welcome waits for the user.</param>
     /// <param name="ready">Comes once the state is known. True: the user has had the app before.</param>

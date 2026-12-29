@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Media;
 using System.Windows;
@@ -25,6 +26,7 @@ internal sealed class Desktop : IOutside, IDisposable
     private readonly StartOptions options;
     private readonly KitParts kit;
     private bool stopped, sleeping, locked;
+    private int windowTurn;
 
     internal Desktop(Application application, HopperEnvironment env, string executable, string shipped, StartOptions options, Action stopTaking)
     {
@@ -32,7 +34,7 @@ internal sealed class Desktop : IOutside, IDisposable
         windows = new WindowsDesktop(executable);
         var ui = new UiThread(application.Dispatcher);
         app = new HopperApp(env, this, ui, shipped: shipped);
-        kit = new KitParts(application, app, Quit, () => ShowsWindow);
+        kit = new KitParts(application, app, Quit, () => ShowsWindow, executable);
         messages = new DesktopMessages();
         tray = new Tray(app.Tray);
         messages.Happened += SystemChanged;
@@ -46,9 +48,17 @@ internal sealed class Desktop : IOutside, IDisposable
     internal void Start()
     {
         // Guide, reports and updates have windows that are made inside the kit. A card makes way for every one of them.
-        EventManager.RegisterClassHandler(typeof(PDWindow), FrameworkElement.LoadedEvent, new RoutedEventHandler((_, _) => { if (!stopped) kit.MakeWay(); }));
+        EventManager.RegisterClassHandler(typeof(PDWindow), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) =>
+        {
+            if (sender is not PDWindow window || stopped) return;
+            // A kit window can be brought forward again without being loaded again.
+            window.Activated -= WindowActivated;
+            window.Activated += WindowActivated;
+            OtherWindow();
+        }));
         app.Start(options.Silent, ranBefore => kit.Begin(options.Outcome, ranBefore, options.Silent));
         if (options.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
+        // The settings cannot be read: updates still have to work, one may be what repairs it.
         var late = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         late.Tick += (_, _) =>
         {
@@ -76,6 +86,16 @@ internal sealed class Desktop : IOutside, IDisposable
     /// <summary>A window of ours is on the screen.</summary>
     private bool ShowsWindow => panel is not null || application.Windows.OfType<PDWindow>().Any(w => w.IsVisible);
 
+    private void WindowActivated(object? sender, EventArgs e) => OtherWindow();
+
+    private void OtherWindow()
+    {
+        if (stopped) return;
+        windowTurn++;
+        kit.MakeWay();
+        panel?.Close();
+    }
+
     public void Show(AppWindow kind)
     {
         if (stopped) return;
@@ -85,7 +105,7 @@ internal sealed class Desktop : IOutside, IDisposable
             return;
         }
 
-        panel?.Close();
+        OtherWindow();
         if (!opened.TryGetValue(kind, out var window))
         {
             window = kind switch
@@ -98,6 +118,7 @@ internal sealed class Desktop : IOutside, IDisposable
             };
             opened.Add(kind, window);
             window.Closed += (_, _) => opened.Remove(kind);
+            if (kind == AppWindow.Settings) app.SettingsOpened();
         }
         window.Bring();
     }
@@ -166,17 +187,29 @@ internal sealed class Desktop : IOutside, IDisposable
     private void ShowPanel()
     {
         if (panel is not null) return;
+        windowTurn++;
+        kit.MakeWay();
         var content = PanelView.Make(app.Panel);
         var window = new PDPanelWindow(PanelModel.Width, PDScreen.Room().Height)
         {
             Content = content,
             Fits = true,
         };
+        var shown = Stopwatch.GetTimestamp();
+        var turn = windowTurn;
         panel = window;
         window.Closed += (_, _) =>
         {
             panel = null;
             tray.PanelClosed();
+            if (stopped || turn != windowTurn) return;
+            var open = Stopwatch.GetElapsedTime(shown);
+            // A kit window may take focus in the same turn that the panel deactivates.
+            application.Dispatcher.BeginInvoke(() =>
+            {
+                if (!stopped && turn == windowTurn && !application.Windows.OfType<PDWindow>().Any(w => w.IsActive))
+                    kit.PanelClosed(open);
+            }, DispatcherPriority.Background);
         };
         window.ShowAtTray();
         if (window.IsActive) content.Focus();
@@ -257,6 +290,8 @@ internal sealed class Desktop : IOutside, IDisposable
     {
         if (moment is SystemMoment.Sleep or SystemMoment.Wake) sleeping = moment == SystemMoment.Sleep;
         if (moment is SystemMoment.Lock or SystemMoment.Unlock) locked = moment == SystemMoment.Lock;
+        if (moment is SystemMoment.Lock or SystemMoment.Sleep) windowTurn++;
+        kit.SystemChanged(moment);
         Happened?.Invoke(moment);
     }
 
@@ -275,10 +310,16 @@ internal sealed class Desktop : IOutside, IDisposable
     public MenuEntry UpdateEntry => KitParts.Entry(UpdateMenu.Entry(kit.Updater));
     public IReadOnlyList<MenuEntry> GuideEntries => [.. kit.Guide.MenuEntries().Select(KitParts.Entry)];
     public IReadOnlyList<MenuEntry> CardEntries => [.. kit.Cards.Entries().Select(KitParts.Entry)];
-    public void ReportBug() { if (!stopped) kit.Cards.Report.Show(FeedbackKind.Bug); }
-    public void RequestFeature() { if (!stopped) kit.Cards.Report.Show(FeedbackKind.Feature); }
+    public void ReportBug() => Report(FeedbackKind.Bug);
+    public void RequestFeature() => Report(FeedbackKind.Feature);
+    private void Report(FeedbackKind kind)
+    {
+        if (stopped) return;
+        OtherWindow();
+        kit.Cards.Report.Show(kind);
+    }
     public void OpenSupport() => kit.Cards.OpenTip();
-    public void Count(string name, int by = 1) => kit.Usage.Count(name, by);
+    public void Count(string name, int by = 1) => kit.Count(name, by);
     public void Announce(string text) => messages.Announce(text);
     public double? ScreenRoom => sleeping || locked ? null : WindowsDesktop.ScreenRoom;
 

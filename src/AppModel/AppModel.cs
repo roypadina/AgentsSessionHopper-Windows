@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -59,7 +60,9 @@ public sealed class AppModel : Observable
     internal bool WantsWarmup { get; set; }
 
     /// <summary>Told about every look at the state, also one without news.</summary>
-    internal Action<HopperSnapshot, IReadOnlyList<AlertRecord>>? Looked { get; set; }
+    internal event Action<HopperSnapshot, IReadOnlyList<AlertRecord>>? Looked;
+    internal event Action<HopChange>? HopsChanged;
+    private readonly HopCounter hopCounter = new(pid => FileIO.IsAlive(pid));
 
     private sealed record State(HopperSnapshot Snapshot, bool HoldAll, List<Profile> Discovered, Dictionary<string, List<LimitResets.Grant>> Resets,
         List<AlertRecord> Alerts, Warmup.Context? Warmup, AppSettings Settings, string Key);
@@ -259,6 +262,10 @@ public sealed class AppModel : Observable
         }
         if (news) Tell();
         if (state is null) return;
+        var change = hopCounter.Update(state.Snapshot);
+        if (change.Hops > 0) Outside.Count("hops", change.Hops);
+        if (change.Warmups > 0) Outside.Count("warmups", change.Warmups);
+        if (change != default) HopsChanged?.Invoke(change);
         Looked?.Invoke(state.Snapshot, state.Alerts);
         var first = firstLook;
         firstLook = null;
@@ -383,6 +390,15 @@ public sealed class AppModel : Observable
 
     /// <summary>Profile name to amount and period ("$1.23", "last 30 days"); kept only after a passing failure.</summary>
     internal IReadOnlyDictionary<string, Spend.Line> SpendLines { get; private set; } = new Dictionary<string, Spend.Line>();
+
+    internal IReadOnlyDictionary<string, double> CardSpend()
+    {
+        var totals = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var (name, line) in SpendLines)
+            if (double.TryParse(line.Amount, NumberStyles.Currency, CultureInfo.GetCultureInfo("en-US"), out var usd))
+                totals[name] = usd;
+        return totals;
+    }
 
     /// <summary>Why the last check left some profile without a number.</summary>
     internal IReadOnlyList<string> SpendErrors { get; private set; } = [];
@@ -559,10 +575,14 @@ public sealed class AppModel : Observable
     /// <summary>Every live session on <paramref name="from"/> moves to <paramref name="to"/> at its turn end.</summary>
     internal Task<Outcome> MoveAll(string from, string to) => MoveEach(Snapshot.SessionsOn(from), to);
 
-    private Task<Outcome> MoveEach(List<LiveSession> sessions, string to) => Act(() =>
+    private Task<Outcome> MoveEach(List<LiveSession> sessions, string to)
     {
-        foreach (var s in sessions) Control.RequestMove(s.Record.Session, to, now: false, source: "menu", Env);
-    }, () => HeldNote(to));
+        Outside.Count("moveAll");
+        return Act(() =>
+        {
+            foreach (var s in sessions) Control.RequestMove(s.Record.Session, to, now: false, source: "menu", Env);
+        }, () => HeldNote(to));
+    }
 
     /// <summary>A move the user chose by name goes ahead on an account held at its weekly limit; say so.</summary>
     private string? HeldNote(string to) =>
@@ -573,6 +593,7 @@ public sealed class AppModel : Observable
     {
         var until = spec is null ? null : Profile.PauseEnd(spec, Snapshot.Limits.GetValueOrDefault(name), Outside.Now);
         if (spec is not null && until is null) return Outcome.Failed($"{Config.Display(name)}: no reset time known yet; refresh its usage first");
+        if (spec is not null) Outside.Count("pause");
         return UpdateProfile(name, p => p.PausedUntil = until);
     }
 

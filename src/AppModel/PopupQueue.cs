@@ -64,7 +64,7 @@ public sealed class PopupQueue : Observable
     internal PopupQueue(AppModel app, IUiThread ui)
     {
         (this.app, this.ui) = (app, ui);
-        app.Looked = Update;
+        app.Looked += Update;
         app.PropertyChanged += (_, _) =>
         {
             if (rows.Always != app.Settings.GroupAlwaysExpanded) ScheduleRender();
@@ -79,6 +79,9 @@ public sealed class PopupQueue : Observable
 
     public SinglePopup? Single { get; private set; }
     public GroupPopup? Group { get; private set; }
+    internal bool HasOpen => Single is not null || Group is not null;
+    internal double LastActivity { get; private set; } = double.NegativeInfinity;
+    internal event Action? AlertShown;
 
     /// <summary>The button of "+N more". It calls <see cref="OpenPanel"/>.</summary>
     public string MoreButton => $"Open {AppWords.TrayTitle} Window";
@@ -258,12 +261,15 @@ public sealed class PopupQueue : Observable
 
     private void Dismiss(string key)
     {
-        if (entries.RemoveAll(e => e.Key == key) == 0) return;
+        if (entries.Find(e => e.Key == key) is not { } entry) return;
+        entries.Remove(entry);
+        if (entry.Told && !IsPreview(key)) LastActivity = app.Outside.Now;
         rows.Keep(entries.Select(e => e.Key).ToHashSet(StringComparer.Ordinal));  // a key back later starts as new
         ScheduleRender();
     }
 
     private List<PopupBlockRow> Rows() => [.. Enumerable.Reverse(entries).Select(e => new PopupBlockRow(e.Key, e.Item.Content, e.Item.PinnedOpen))];
+    private static bool IsPreview(string key) => key.StartsWith(PreviewKey, StringComparison.Ordinal);
 
     /// <summary>One pass for all that happens at once: closing and showing again in one look never flickers.</summary>
     private void ScheduleRender()
@@ -334,6 +340,12 @@ public sealed class PopupQueue : Observable
         foreach (var e in entries.FindAll(e => !e.Told))
         {
             e.Told = true;
+            if (!IsPreview(e.Key))
+            {
+                LastActivity = app.Outside.Now;
+                app.Outside.Count("alertsShown");
+                AlertShown?.Invoke();
+            }
             // The pop-up never takes the keyboard, so a screen reader has to be told.
             var c = e.Item.Content;
             app.Outside.Announce($"{c.State}: {c.Title}. {c.Detail}");

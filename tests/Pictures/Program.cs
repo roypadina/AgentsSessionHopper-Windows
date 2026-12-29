@@ -14,7 +14,8 @@ internal sealed record Picture(string Name, Func<FrameworkElement> Make, double 
 internal static class Program
 {
     private static readonly IEnumerable<Picture> All =
-        [.. PanelPictures.All, .. SettingsPictures.All, .. SettingsMorePictures.All, .. PopupPictures.All, .. WelcomePictures.All, .. GuidePictures.All];
+        [.. PanelPictures.All, .. SettingsPictures.All, .. SettingsMorePictures.All, .. PopupPictures.All, .. WelcomePictures.All, .. GuidePictures.All,
+            .. ContactPictures.All];
 
     [STAThread]
     private static int Main(string[] args)
