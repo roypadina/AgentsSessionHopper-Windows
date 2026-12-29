@@ -70,7 +70,7 @@ internal sealed partial class CommandLine
           sessionhopper mcp restore                restore this store's MCP login backup
           sessionhopper mcp clear                  delete this store's MCP logins and backup
           sessionhopper alerts [status]               which alerts go where: {{CliWords.PopupHelp}} and/or ntfy, per profile
-          sessionhopper alerts set <profile|all> <switch|no-room|usage-warning|usage-critical|paid|warmup|guard|memory|all> [mac on|off]
+          sessionhopper alerts set <profile|all> <switch|no-room|usage-warning|usage-critical|paid|warmup|guard|memory|all> [{{CliWords.PopupChannel}} on|off]
                                   [ntfy on|off] [active-only on|off]  (active-only: usage alerts only while a session
                                   here runs on that profile). Many sessions moving at once give one alert.
           sessionhopper alerts ntfy <server url> [<topic>] | ntfy off | ntfy token < file   where ntfy alerts go (topic on
@@ -130,7 +130,9 @@ internal static class CliWords
     private static bool Windows => Os.Processes is WindowsProcesses;
 
     internal static string EndInput => Windows ? "Ctrl-Z then Enter" : "Ctrl-D";
-    internal const string PopupChannel = "mac";
+    internal static string PopupChannel => Windows ? "popup" : SharedPopupChannel;
+    /// <summary>The Mac's word, stored in config.json. It works here too: one instruction for agents fits both apps.</summary>
+    internal const string SharedPopupChannel = "mac";
     internal static string PopupHelp => Windows ? "Windows notification" : $"{Words.Computer} pop-up";
     internal static string SecretStore => Windows ? Words.Keychain : "private file for this test build";
     internal static string WarmupTimer => Windows ? "Task Scheduler" : "cron or a systemd timer";

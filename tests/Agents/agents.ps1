@@ -167,6 +167,18 @@ function Check-ExitCodes($Shell) {
     Write-Output "ok: $Shell receives exits 0, 1 and 2"
 }
 
+function Check-AlertWords {
+    foreach ($word in 'mac', 'popup') {
+        $null = Invoke-Checked $hopper @('alerts', 'set', 'all', 'switch', $word, 'off')
+        $off = (Invoke-Checked $hopper @('status', '--json')).Out | ConvertFrom-Json
+        $status = (Invoke-Checked $hopper @('alerts', 'set', 'all', 'switch', $word, 'on')).Out
+        $on = (Invoke-Checked $hopper @('status', '--json')).Out | ConvertFrom-Json
+        if ($off.config.alerts.rules.'*'.switch.mac -ne $false -or $on.config.alerts.rules.'*'.switch.mac -ne $true) { throw "$word on|off did not change the rule." }
+        if ($status -cmatch '\bmac\b' -or $status -cnotmatch '\bpopup\b') { throw "Alerts status returned: $status" }
+    }
+    Write-Output 'ok: alerts take popup and the word of the Mac app, and show popup'
+}
+
 function Check-PluginInstall {
     # Let Hopper resolve the npm launcher through PATH, as it does outside CI.
     $result = Invoke-Checked $hopper @('plugin', 'install')
@@ -245,6 +257,7 @@ try {
         Check-Label $shell
         Check-ExitCodes $shell
     }
+    Check-AlertWords
     Check-PluginInstall
     foreach ($name in $profileNames) { Check-PluginValidation $name }
     Check-PluginStatus

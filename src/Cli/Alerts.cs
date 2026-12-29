@@ -34,7 +34,7 @@ internal sealed partial class CommandLine
                 if (what == "all") selection = kinds;
                 else if (kindNames.Parse(what) is { } kind) selection = [kind];
                 else return Die($"kinds: {string.Join(", ", kinds.Select(kindNames.RawValue))}, all");
-                var mac = Toggle(macWord);
+                var mac = Toggle(macWord) ?? Toggle(CliWords.SharedPopupChannel);
                 var ntfy = Toggle("ntfy");
                 var active = Toggle("active-only");
                 if ((mac is null && ntfy is null && active is null) || a.Count > 0)
