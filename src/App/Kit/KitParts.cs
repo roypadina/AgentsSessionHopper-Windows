@@ -41,7 +41,7 @@ internal sealed class KitParts : IDisposable
         // The setup keeps the user's choice about usage data in the usual folder. With another one nobody would find it.
         if (App.DataFolder != HopperEnvironment.DefaultStateDir()) App = App with { FeedbackEndpoint = null };
         store = KitStore.For(App);
-        Updater = new(App, store, PadinaKit.UpdateWindow.Host(application, () => app.Model.BusyWith, FinishWork, quit));
+        Updater = new(App, store, PadinaKit.UpdateWindow.Host(application, () => app.Model.BusyWith ?? Cards?.Report.BusyWith, FinishWork, quit));
         updateWindow = new(Updater);
         Usage = new(App, store, Build, () => Updater.ForUsageData, KitApps.UninstallKeys, appSettings: () => UsageFacts.Settings(app.Model));
         Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, showsWindow));
