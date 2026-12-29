@@ -11,3 +11,5 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Shared MCP logins (`mcp share`), with the fixes of the Mac version | `2f6a15f` | 2026-12-29 | done `81b18a6` |
 | Three account fixes: runs started inside an API-key session, `login --token`, tokens of a removed profile | `2f6a15f` | 2026-12-29 | done `15717c8` |
 | Guide and other texts: the VS Code side panel moves by itself at a limit | `813ff76` | 2026-12-29 | done `7258f11` |
+| Shared MCP logins: sessions with an API key or address of their own, the store folder check, the store a session started with, and what `mcp restore` brings back | `0e30b4a` | 2026-12-29 | done `44e54d9` |
+| A `CLAUDE_CODE_OAUTH_TOKEN` from the shell stays with its profile when the profiles are reordered | `0e30b4a` | 2026-12-29 | no answer yet |
