@@ -178,6 +178,30 @@ public sealed class GatewayTests
         Assert.False(vars.ContainsKey("CLAUDE_CODE_OAUTH_TOKEN"));
         Assert.False(vars.ContainsKey(Gateway.TokenOwner));
     }
+
+    [Fact]
+    public void AClaudeProfileLeavesTheKeyOfAnApiKeySessionBehind()
+    {
+        using var sandbox = new ValuesSandbox();
+        var env = sandbox.Env;
+        var claude = P("a");
+        var gateway = Router() with { Models = new() { ["opus"] = "made-up-model" } };
+        new HopperConfig { Profiles = [claude, gateway] }.Save(env.Paths);
+        var key = Gateway.Environment(gateway, "made-up-key");
+        var inside = new Dictionary<string, string>(key) { ["SESSIONHOPPER_PROFILE"] = gateway.Name };
+
+        var vars = new Dictionary<string, string>(inside);
+        Gateway.ApplyClaudeToken(ref vars, claude, env);
+        Assert.Equal(["SESSIONHOPPER_PROFILE"], vars.Keys);
+
+        // A run that names the API-key profile itself stays on it, and the user's own variables in a plain shell are theirs.
+        vars = new(inside);
+        Gateway.ApplyClaudeToken(ref vars, gateway, env);
+        Assert.Equal(inside, vars);
+        vars = new(key);
+        Gateway.ApplyClaudeToken(ref vars, claude, env);
+        Assert.Equal(key, vars);
+    }
 }
 
 [Collection("Shared vector settings")]

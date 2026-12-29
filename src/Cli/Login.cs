@@ -27,7 +27,7 @@ internal sealed partial class CommandLine
         return code;
     }
 
-    private const string TokenPrefix = "sk-ant-oat01-";
+    private const string TokenPrefix = Gateway.SetupTokenPrefix;
 
     private static string ParseSetupToken(string raw)
     {
@@ -61,8 +61,9 @@ internal sealed partial class CommandLine
             Out("   (A window already signed in to another account makes a token that works but bills that account.)");
             Out($"2. Copy the token it prints at the end (starts with {TokenPrefix}).");
             var vars = new Dictionary<string, string>(env.Vars, HopperEnvironment.VariableComparer);
-            foreach (var key in new[] { "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-                "DISABLE_LOGIN_COMMAND", "DISABLE_LOGOUT_COMMAND", "CLAUDE_SECURESTORAGE_CONFIG_DIR" }) vars.Remove(key);
+            string[] apiVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"];
+            foreach (var key in (string[])[.. apiVariables, "CLAUDE_CODE_OAUTH_TOKEN",
+                "DISABLE_LOGIN_COMMAND", "DISABLE_LOGOUT_COMMAND", "CLAUDE_SECURESTORAGE_CONFIG_DIR"]) vars.Remove(key);
             vars["CLAUDE_CONFIG_DIR"] = tmp;
             var status = Claude.RunInTerminal(claude, ["setup-token"], vars);
             if (status != 0) return Die($"claude setup-token failed (exit {status}). Nothing stored.");
@@ -73,8 +74,11 @@ internal sealed partial class CommandLine
             var file = Path.Combine(tmp, "token");
             Gateway.WritePrivate(Encoding.UTF8.GetBytes(token), file);
             var trial = profile with { KeyFile = file };
+            // Only the new token can make it pass.
+            var trialEnv = env with { Vars = env.Vars };
+            foreach (var key in apiVariables) trialEnv.Vars.Remove(key);
             var stop = new Terminator();
-            var check = UsageRefresh.Run([trial], env, stop);
+            var check = UsageRefresh.Run([trial], trialEnv, stop);
             if (!check.Ok) return Die($"Claude rejected the token ({string.Join("; ", check.Lines)}). Nothing stored; run this again.");
             Out($"Stored in {Gateway.StoreKey(token, profile, env)}.");
 

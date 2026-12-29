@@ -464,6 +464,26 @@ public sealed class CliTextTests : IDisposable
     }
 
     [Fact(Skip = NeedsMac, SkipUnless = nameof(HasMacPlatform))]
+    public void ANewApiKeyProfileDoesNotTakeOverAnOldSetupToken()
+    {
+        Assert.Equal(0, Run(["profiles", "add", "sample", "--no-login"]).Code);
+        Assert.Equal(0, Run(["profiles", "key", "sample"], input: "sk-ant-oat01-" + new string('x', 95) + "\n").Code);
+        Assert.Equal(0, Run(["profiles", "remove", "sample"]).Code);
+        Assert.Equal(0, Run(["profiles", "add", "first", "--no-login"]).Code);
+        var added = Run(["profiles", "add", "sample", "--openrouter"]);
+        Assert.Equal(0, added.Code);
+        Assert.StartsWith("Removed the key or token that was still stored for sample, from an earlier profile of that name.\n", added.Stdout);
+        Assert.Contains("Store its key: ", added.Stdout);
+
+        // An API key stays usable.
+        Assert.Equal(0, Run(["profiles", "key", "sample"], input: "made-up-key\n").Code);
+        Assert.Equal(0, Run(["profiles", "remove", "sample"]).Code);
+        added = Run(["profiles", "add", "sample", "--openrouter"]);
+        Assert.StartsWith("Added sample: ", added.Stdout);
+        Assert.DoesNotContain("Store its key: ", added.Stdout);
+    }
+
+    [Fact(Skip = NeedsMac, SkipUnless = nameof(HasMacPlatform))]
     public void DoctorFormatsChecksOnStdout()
     {
         var doctor = Run(["doctor"]);

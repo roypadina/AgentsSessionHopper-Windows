@@ -211,6 +211,11 @@ internal sealed partial class CommandLine
         {
             Kind = kind, KeyFile = Take("--key-file", a), Models = models.Count == 0 ? null : models, BaseURL = url, Resets = resets,
         };
+        bool oldToken;
+        try { oldToken = profile.KeyFile is null && Gateway.Key(profile, env).StartsWith(Gateway.SetupTokenPrefix, StringComparison.Ordinal); }
+        catch (Exception e) when (FileIO.IsFileError(e)) { oldToken = false; }
+        // A removed Claude profile's setup-token is no API key. Gone before the profile is in the list.
+        if (oldToken && Gateway.ForgetSecrets([profile], env.Paths) is { } note) Out(note);
         config.Profiles.Add(profile);
         config.Save(env.Paths);
         Out($"Added {name}: {Gateway.KindName(profile)}, pay per use, used only when no Claude profile has room. Runs in {env.Tilde(basis.Dir)}.");

@@ -27,6 +27,7 @@ public static class Gateway
     private static string? Host(string? text) =>
         text is not null && text.AsSpan().Trim().SequenceEqual(text) &&
         Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Host.Length > 0 ? uri.Host : null;
+    internal const string SetupTokenPrefix = "sk-ant-oat01-";
     public const string KeychainService = "agents-session-hopper";
 
     public static string DefaultKeyFile(Profile profile, HopperEnvironment env)
@@ -151,6 +152,10 @@ public static class Gateway
             variables.Remove(TokenOwner);
             return;
         }
+
+        // Started inside one of our API-key sessions: its key would win over this profile's account.
+        if (variables.TryGetValue("SESSIONHOPPER_PROFILE", out var name) && HopperConfig.Known(env.Paths)?.Profile(name) is { IsGateway: true } inside)
+            foreach (var key in Environment(inside, "").Keys) variables.Remove(key);
 
         string? own = null;
         try { own = Key(profile, env); }
