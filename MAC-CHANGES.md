@@ -26,4 +26,4 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | Runs from an open session after its profile was removed | `bd87d9e` | 2026-12-29 | done `5ca6e6f` |
 | `alerts status` shows only the start of the ntfy topic | `bd87d9e` | 2026-12-29 | done `5ca6e6f` |
 | Version 1.34.2 and a new picture of the Alerts page | `1d10e43`, `4d243ac` | 2026-12-29 | not for Windows: the release of the Mac app and its picture |
-| A typed report (bug or feature request) is back after a quit, an update or a crash | `e3e5469` | 2026-12-29 | no answer yet |
+| A typed report (bug or feature request) is back after a quit, an update or a crash | `e3e5469` | 2026-12-29 | done `3ff4815` |
