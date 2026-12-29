@@ -21,7 +21,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         var folder = Directory.CreateDirectory(args.Length > 0 ? args[0] : "pictures").FullName;
-        Look.Start(new Application(), dark: false);
+        Look.Start(new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }, dark: false);
         var failed = PDContrast.Problems(Look.Accent).Count;
         foreach (var dark in new[] { false, true })
         {
