@@ -6,8 +6,8 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 
 | What | Mac | Date | State |
 |---|---|---|---|
-| An update reaches sessions that are already open (live update) | – | 2026-12-28 | no answer yet |
-| Percent per profile beside the icon; Windows shows it in the tooltip | – | 2026-12-28 | no answer yet |
+| An update reaches sessions that are already open (live update) | – | 2026-12-28 | not for Windows: open sessions finish on the version they started with |
+| Percent per profile beside the icon; Windows shows it in the tooltip | – | 2026-12-28 | not for Windows: the tooltip shows it |
 | Shared MCP logins (`mcp share`), with the fixes of the Mac version | `2f6a15f` | 2026-12-29 | done `81b18a6` |
 | Three account fixes: runs started inside an API-key session, `login --token`, tokens of a removed profile | `2f6a15f` | 2026-12-29 | done `15717c8` |
 | Guide and other texts: the VS Code side panel moves by itself at a limit | `813ff76` | 2026-12-29 | done `7258f11` |
