@@ -65,7 +65,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet publish src/Cli -p:PublishProfile=win -p:IncludeNativeLibrariesForSelfExtract=true -o tests/Windows/bin/Debug/net10.0/engine
-          dotnet publish src/Cli -p:PublishProfile=win -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=99.0.0 -p:PublishTrimmed=false -o tests/Windows/bin/Debug/net10.0/engine-next
+          dotnet publish src/Cli -p:PublishProfile=win -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=99.0.0 -o tests/Windows/bin/Debug/net10.0/engine-next
       - name: Windows tests
         run: tests/Windows/bin/Debug/net10.0/SessionHopper.Windows.Tests.exe
 

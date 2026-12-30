@@ -20,4 +20,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Run `sessionhopper` by name in new terminals after opening the tray app. The command works independently of the optional Claude wrapper.
 - `sessionhopper alerts` calls the pop-up on the PC `popup`. `mac on|off` still works, as in the Mac app.
 - Export and import your Claude profile list between Windows and Mac from **Settings → Profiles** or the command line. Preview the changes, opt in to settings or paid extra usage, and undo the latest import when available. `profiles import --dry-run` says when the file asks for paid extra usage, also with `--json`.
+- The command line is native code, so `claude` started while an update replaces it no longer ends with an error, and turning the wrapper off puts your PATH back byte for byte.
 - A long profile name in the panel takes the free room of its row, and is cut in the middle only when there is none.

@@ -851,7 +851,9 @@ internal static unsafe partial class WindowsShellSetup
         if (value is null) { k?.DeleteValue(name, throwOnMissingValue: false); return; }
         if (k is null) throw new HopperException($"cannot change {root.Name}\\{key}");
         int result;
-        fixed (byte* d = value.Data) result = RegSetValueEx(k.Handle, name, 0, value.Kind, d, value.Data.Length);
+        // Windows adds an end mark to a text without one when the two bytes after it happen to be zero: so they are not.
+        byte[] data = [.. value.Data, 0xFF, 0xFF];
+        fixed (byte* d = data) result = RegSetValueEx(k.Handle, name, 0, value.Kind, d, value.Data.Length);
         if (result != 0) throw new HopperException($"cannot change {name} in {root.Name}\\{key}: {Marshal.GetPInvokeErrorMessage(result)}");
     }
 

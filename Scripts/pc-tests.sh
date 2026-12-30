@@ -5,7 +5,7 @@
 #   Scripts/pc-tests.sh my-pc --filter-class '*ToolTests'
 #
 # The PC needs the .NET 10 runtime; the tests with the real Claude Code also need it in %USERPROFILE%\.local\bin (or ASH_BENCH_CLAUDE).
-# The engine in them is the file we ship. ASH_PUBLISH="-c Release -r win-x64 --no-self-contained" takes another build instead.
+# The engine in them is built as we ship it, but from a Mac it is a .NET single file, not native code. ASH_PUBLISH="-c Release -r win-x64 --no-self-contained" takes another build instead.
 # Everything lives in one new folder under its temp folder, which is removed at the end. Its Claude setup is not touched.
 set -euo pipefail
 if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then host=$1; shift; else host=${ASH_WINDOWS_HOST:-}; fi
