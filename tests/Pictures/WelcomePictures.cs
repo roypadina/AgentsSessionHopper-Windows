@@ -1,13 +1,21 @@
 using System.Windows;
+using PadinaKit;
 using SessionHopper;
 using SessionHopper.App;
 using SessionHopper.App.Screens;
 using SessionHopper.App.Tests;
+using SignInStart = SessionHopper.App.SignInStart;
 
 namespace Pictures;
 
 internal static class WelcomePictures
 {
+    internal static KitApp AppFor(SampleWorld world) => new()
+    {
+        Name = AppWords.App, Slug = KitParts.Slug, Version = HopperInfo.Version,
+        DataFolder = world.Env.Paths.Root, Repo = new(HopperInfo.Repo), FeedbackEndpoint = new("https://relay.invalid/"),
+    };
+
     internal static readonly Picture[] All = MakePictures();
 
     private static Picture[] MakePictures()
@@ -16,8 +24,8 @@ internal static class WelcomePictures
         var setupTitle = sample.App.Setup.WindowTitle;
         return
         [
-            new("welcome", Welcome, 480, Title: sample.App.Welcome.WindowTitle),
-            new("welcome-sign-in-blocked", () => Welcome(SignInStart.Blocked), 480, Title: sample.App.Welcome.WindowTitle),
+            new("welcome", Welcome, WelcomeView.Width, Title: sample.App.Welcome.WindowTitle),
+            new("welcome-sign-in-blocked", () => Welcome(SignInStart.Blocked), WelcomeView.Width, Title: sample.App.Welcome.WindowTitle),
             new("setup-empty", () => Setup(Samples.Empty()), 560, Title: setupTitle),
             new("setup-done", () => Setup(Samples.World(), Complete), 560, Title: setupTitle),
             new("setup-failed", () => Setup(Samples.World(), FailHistory), 560, Title: setupTitle),
@@ -35,7 +43,8 @@ internal static class WelcomePictures
         using var world = Samples.Empty();
         world.Outside.SignInStart = signIn;
         world.App.Welcome.WindowActivated();
-        return WelcomeView.Make(world.App.Welcome);
+        var usage = KitParts.CreateUsage(AppFor(world), new KitStore(null), () => new(null, false, false), world.Model);
+        return WelcomeView.Make(world.App.Welcome, usage);
     }
 
     private static FrameworkElement Setup(SampleWorld world, Action<SampleWorld>? prepare = null)

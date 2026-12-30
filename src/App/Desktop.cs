@@ -56,7 +56,11 @@ internal sealed class Desktop : IOutside, IDisposable
             window.Activated += WindowActivated;
             OtherWindow();
         }));
-        app.Start(options.Silent, ranBefore => kit.Begin(options.Outcome, ranBefore, options.Silent));
+        app.Start(options.Silent, ranBefore =>
+        {
+            if (ranBefore) kit.Usage.AwaitingWelcome = false;
+            kit.Begin(options.Outcome, ranBefore, options.Silent);
+        });
         if (options.Order == StartOptions.InstallUpdate) kit.InstallUpdate();
         // The settings cannot be read: updates still have to work, one may be what repairs it.
         var late = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
@@ -112,7 +116,7 @@ internal sealed class Desktop : IOutside, IDisposable
             {
                 AppWindow.Settings => Settings(),
                 AppWindow.Setup => Setup(),
-                AppWindow.Welcome => Welcome(),
+                AppWindow.Welcome => WelcomeView.Window(app.Welcome, kit.Usage),
                 AppWindow.About => new PDWindow(app.About.WindowTitle, AboutWindowView.Make(app.About, kit.Updater), 400),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind)),
             };
@@ -172,16 +176,6 @@ internal sealed class Desktop : IOutside, IDisposable
         model.Finished += window.Close;
         window.Closed += (_, _) => model.Finished -= window.Close;
         model.WindowOpened();
-        return window;
-    }
-
-    private PDWindow Welcome()
-    {
-        var model = app.Welcome;
-        var window = new PDWindow(model.WindowTitle, WelcomeView.Make(model), 480);
-        model.Finished += window.Close;
-        window.Activated += (_, _) => model.WindowActivated();
-        window.Closed += (_, _) => model.Finished -= window.Close;
         return window;
     }
 

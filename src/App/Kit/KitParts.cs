@@ -44,7 +44,7 @@ internal sealed class KitParts : IDisposable
         FileWindow.Start(store);
         Updater = new(App, store, PadinaKit.UpdateWindow.Host(application, () => app.Model.BusyWith ?? Cards?.Report.BusyWith, FinishWork, quit));
         updateWindow = new(Updater);
-        Usage = new(App, store, Build, () => Updater.ForUsageData, KitApps.UninstallKeys, appSettings: () => UsageFacts.Settings(app.Model));
+        Usage = CreateUsage(App, store, () => Updater.ForUsageData, app.Model);
         Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, showsWindow));
         Guide.OpenedByUser += news => Usage.Count(news ? UsageCounter.WhatsNewOpened : UsageCounter.GuideOpened);
         Cards = new(App, store, Usage, new(HopperInfo.KoFi), Build, () => UsageFacts.Diagnostics(app.Model), supporterNote: SupporterNote);
@@ -54,6 +54,12 @@ internal sealed class KitParts : IDisposable
         app.Model.HopsChanged += HopsChanged;
         app.Popups.AlertShown += MakeWay;
     }
+
+    internal static UsageData CreateUsage(KitApp app, KitStore store, Func<UsageUpdateSettings> updateSettings, AppModel model) =>
+        new(app, store, Build, updateSettings, KitApps.UninstallKeys, appSettings: () => UsageFacts.Settings(model))
+        {
+            AwaitingWelcome = true
+        };
 
     internal KitApp App { get; }
     internal Updater Updater { get; }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PadinaDesign;
+using PadinaKit;
 using static PadinaDesign.PD;
 
 namespace SessionHopper.App.Screens;
@@ -9,7 +10,22 @@ namespace SessionHopper.App.Screens;
 /// <summary>What the welcome window shows.</summary>
 internal static class WelcomeView
 {
-    internal static FrameworkElement Make(WelcomeModel model)
+    internal const double Width = 480;
+
+    internal static PDWindow Window(WelcomeModel model, UsageData usage)
+    {
+        var window = new PDWindow(model.WindowTitle, Make(model, usage), Width);
+        model.Finished += window.Close;
+        window.Activated += (_, _) => model.WindowActivated();
+        window.Closed += (_, _) =>
+        {
+            model.Finished -= window.Close;
+            usage.AwaitingWelcome = false;
+        };
+        return window;
+    }
+
+    internal static FrameworkElement Make(WelcomeModel model, UsageData usage)
     {
         var support = Box(Fill(V(2,
             Text(model.SupportTitle, PDFont.Title, wrap: true),
@@ -20,7 +36,8 @@ internal static class WelcomeView
         var heading = Fill(V(4, Text(model.Title, PDFont.Sentence with { Size = 18 }, wrap: true).Heading(1),
             Text(model.Text, PDFont.Body, PDColor.SecondaryInk, wrap: true)), left: icon.Margin(0, 0, 12, 0));
         var body = V(16, heading, V(16, [.. model.Rows.Select(Row)]),
-            SettingLines.Line(model.OpenAtSignIn, checkBox: true), support);
+            SettingLines.Line(model.OpenAtSignIn, checkBox: true),
+            UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data"), support);
         var setup = new PDFlow(8, SettingLines.Button(model.SetUp));
         var done = SettingLines.Button(model.Close);
         KeyboardNavigation.SetTabIndex(setup, 0);

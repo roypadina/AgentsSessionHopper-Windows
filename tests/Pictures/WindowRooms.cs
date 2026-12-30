@@ -1,5 +1,8 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using PadinaDesign;
+using PadinaKit;
 using SessionHopper.App;
 using SessionHopper.App.Screens;
 using SessionHopper.App.Tests;
@@ -19,7 +22,7 @@ internal static class WindowRooms
     /// <summary>How many windows failed; at 150 % each is drawn too, as large as it came out there.</summary>
     internal static int Check(string folder)
     {
-        var failed = 0;
+        var failed = CheckWelcome();
         using var world = Samples.World();
         var settings = world.App.Settings;
         foreach (var page in settings.Pages)
@@ -33,6 +36,54 @@ internal static class WindowRooms
                 };
             });
         return failed + OnEveryScreen(folder, "setup", () => new PDWindow(world.App.Setup.WindowTitle, SetupView.Make(world.App.Setup), 560, 680, resizes: false));
+    }
+
+    private static int CheckWelcome()
+    {
+        try
+        {
+            using var world = Samples.Empty();
+            var app = WelcomePictures.AppFor(world);
+            var usage = KitParts.CreateUsage(app, KitStore.For(app), () => new(null, false, false), world.Model);
+            var now = DateTimeOffset.UtcNow;
+            world.App.Start(silent: true);
+            usage.Start(now.AddDays(-2));
+            var attempt = usage.SendIfDueAsync(now, null);
+            if (!usage.AwaitingWelcome || !attempt.IsCompletedSuccessfully || attempt.Result ||
+                KitStore.For(app).Node("usage.state")?["Install"] is not null)
+                throw new InvalidOperationException("Usage reporting was not held while Welcome was pending.");
+
+            world.App.StartedAgain();
+            if (!AppSettings.Load(world.Env.Paths).DidShowWelcome)
+                throw new InvalidOperationException("Welcome was not recorded as shown when opened.");
+            var window = WelcomeView.Window(world.App.Welcome, usage);
+            window.ShowActivated = false;
+            window.Show();
+            try
+            {
+                if (!usage.AwaitingWelcome) throw new InvalidOperationException("Usage reporting was released while Welcome was open.");
+                var toggle = Elements(window).OfType<CheckBox>().Single(box =>
+                    AutomationProperties.GetName(box) == "Share anonymous usage data");
+                if (toggle.IsChecked is not true) throw new InvalidOperationException("Welcome did not show usage reporting as on.");
+                toggle.IsChecked = false;
+                if (usage.Enabled) throw new InvalidOperationException("The Welcome switch did not turn usage reporting off.");
+                window.Close();
+                if (usage.AwaitingWelcome) throw new InvalidOperationException("Closing Welcome did not release usage reporting.");
+                if (KitParts.CreateUsage(app, KitStore.For(app), () => new(null, false, false), world.Model).Enabled)
+                    throw new InvalidOperationException("The Welcome usage choice was not saved.");
+            }
+            finally { if (window.IsVisible) window.Close(); }
+
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Welcome usage switch: {e}");
+            return 1;
+        }
+
+        static IEnumerable<DependencyObject> Elements(DependencyObject root) =>
+            LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(Elements).Prepend(root);
     }
 
     private static int OnEveryScreen(string folder, string name, Func<Window> make)

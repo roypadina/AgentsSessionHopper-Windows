@@ -180,7 +180,7 @@ already open during an update keep running with the version they started with.
   a random ID, app version and build, Windows version, processor architecture,
   language, an install age range, settings and counts, and which other apps from
   the same developer are installed. It never includes profile names, folders,
-  keys, prompts or ntfy topics. Turn it off in **Settings → General → Usage
+  keys, prompts or ntfy topics. Turn it off in **Welcome** or **Settings → General → Usage
   Data** to delete the ID. **Last report** shows what was sent.
 - **Bug reports and feature requests.** When you send one from About, the feedback
   relay receives what you wrote, the time the form was open, and any app and
