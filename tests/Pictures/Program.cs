@@ -5,7 +5,7 @@ using SessionHopper.App;
 namespace Pictures;
 
 /// <summary>One screen with invented data. <c>Height</c> 0: as high as its content. <c>Title</c>: draws a title bar over it.</summary>
-internal sealed record Picture(string Name, Func<FrameworkElement> Make, double Width, double Height = 0, string? Title = null);
+internal sealed record Picture(string Name, Func<FrameworkElement> Make, double Width, double Height = 0, string? Title = null, double Scale = 2);
 
 /// <summary>
 /// Draws every screen of the app to PNG files, light and dark, without opening a window: <c>Pictures &lt;folder&gt; [part of a name …]</c>.
@@ -28,7 +28,7 @@ internal static class Program
             PDLook.Use(dark);
             foreach (var p in All.Where(p => args.Length < 2 || args.Skip(1).Any(p.Name.Contains)))
             {
-                try { PDPicture.Save(p.Make(), Path.Combine(folder, $"{p.Name}-{(dark ? "dark" : "light")}.png"), p.Width, p.Height, title: p.Title, rounded: p.Height > 0); }
+                try { PDPicture.Save(p.Make(), Path.Combine(folder, $"{p.Name}-{(dark ? "dark" : "light")}.png"), p.Width, p.Height, scale: p.Scale, title: p.Title, rounded: p.Height > 0); }
                 catch (Exception e)
                 {
                     failed++;

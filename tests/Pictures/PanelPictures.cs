@@ -18,6 +18,10 @@ internal static class PanelPictures
         new("panel-no-target", NoTarget, PanelModel.Width),
         new("panel-long-names", LongNames, PanelModel.Width),
         new("panel-overflow", Overflow, PanelModel.Width, 420),
+        // Names at Windows' 100 and 150 %, with sessions beside them and without.
+        .. from idle in new[] { false, true }
+           from percent in new[] { 100, 150 }
+           select new Picture($"panel-names{(idle ? "-idle" : "")}-{percent}", () => Names(idle), PanelModel.Width, Scale: percent / 100.0),
         .. from sign in Enum.GetValues<TraySign>()
            from number in new[] { false, true }
            from size in new[] { 16, 20, 24, 32 }
@@ -28,6 +32,19 @@ internal static class PanelPictures
     private static FrameworkElement Panel(SampleWorld world)
     {
         using (world) return PanelView.Make(world.App.Panel);
+    }
+
+    private static FrameworkElement Names(bool idle)
+    {
+        var world = Samples.World();
+        world.Store(c =>
+        {
+            c.Profile("work")!.Label = "internal-tools";
+            c.Profile("spare")!.Label = idle ? "research-and-development-first" : "sample-account-second";
+        });
+        if (idle) Directory.Delete(world.Env.Paths.SessionsDir, recursive: true);
+        world.Model.Refresh();
+        return Panel(world);
     }
 
     private static FrameworkElement NoTarget()
