@@ -6,7 +6,7 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 
 | What | Mac | Date | State |
 |---|---|---|---|
-| Anonymous usage data switch in Welcome | – | 2026-12-30 | done |
+| Anonymous usage data switch in Welcome | – | 2026-12-30 | done `4403f7f` |
 | An update reaches sessions that are already open (live update) | – | 2026-12-28 | not for Windows: open sessions finish on the version they started with |
 | Percent per profile beside the icon; Windows shows it in the tooltip | – | 2026-12-28 | not for Windows: the tooltip shows it |
 | Shared MCP logins (`mcp share`), with the fixes of the Mac version | `2f6a15f` | 2026-12-29 | done `81b18a6` |
