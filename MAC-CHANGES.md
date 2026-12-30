@@ -29,3 +29,4 @@ pin `external/AgentsSessionHopper` has passed one. States: `to do`, `done` and t
 | A typed report (bug or feature request) is back after a quit, an update or a crash | `e3e5469` | 2026-12-29 | done `3ff4815` |
 | `status --json` shows only the start of the ntfy topic | `acbc778` | 2026-12-29 | done `3e17bd2` |
 | Export and import of the profile list, and `profiles key <name> --remove` | `1353f97`, `f8e4ccb` | 2026-12-30 | done `6928aa5` |
+| Long profile names use the free room of their row and are cut in the middle; the import dry run says when the file asks for paid use, also with `--json` | `1b4c101` | 2026-12-30 | done `9ed0784` |
