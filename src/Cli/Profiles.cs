@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SessionHopper.Platform;
 
 namespace SessionHopper.Cli;
@@ -204,17 +205,30 @@ internal sealed partial class CommandLine
 
         var flags = args.Skip(1).ToHashSet(StringComparer.Ordinal);
         if (args[0].StartsWith('-') || flags.Count != args.Count - 1 ||
-            flags.Any(flag => flag is not ("--dry-run" or "--yes" or "--settings" or "--allow-paid")))
-            return Die("Usage: sessionhopper profiles import <file> [--dry-run] [--yes] [--settings] [--allow-paid]");
+            flags.Any(flag => flag is not ("--dry-run" or "--yes" or "--settings" or "--allow-paid" or "--json")) ||
+            flags.Contains("--json") && !flags.Contains("--dry-run"))
+            return Die("Usage: sessionhopper profiles import <file> [--dry-run [--json]] [--yes] [--settings] [--allow-paid]");
         var file = ProfileFile.Read(args[0]);
         var source = ProfileImport.SnapshotOf(env.Paths);
         var choices = new ProfileImport.Choices(flags.Contains("--settings"), flags.Contains("--allow-paid"));
         var plan = ProfileImport.MakePlan(file, source, ProfileImport.FactsFor(file, source, env), env, choices);
+        if (flags.Contains("--json"))
+        {
+            static JsonArray List(IReadOnlyList<string> lines) => new([.. lines.Select(line => (JsonNode)JsonValue.Create(line))]);
+            Out(new JsonObject
+            {
+                ["adds"] = List(plan.Adds), ["changes"] = List(plan.Changes), ["leftOut"] = List(plan.LeftOut), ["stays"] = List(plan.Stays),
+                ["asksPaidUse"] = plan.HasPaidUse, ["allowPaid"] = choices.AllowPaid, ["hasChanges"] = plan.HasChanges, ["refusal"] = plan.Refusal,
+            }.ToJsonString());
+            return plan.Refusal is null ? 0 : 1;
+        }
         foreach (var (title, lines) in new[] { ("Adds", plan.Adds), ("Changes", plan.Changes), ("Left out", plan.LeftOut), ("Stays", plan.Stays) })
         {
             Out(title);
             foreach (var line in lines) Out("  " + line);
         }
+        if (plan.HasPaidUse)
+            Out("The file asks for paid extra usage. " + (choices.AllowPaid ? "--allow-paid allows it for added profiles." : "It stays off unless you add --allow-paid."));
         if (plan.Refusal is { } refusal) return Die(refusal);
         if (!plan.HasChanges) { Out("Nothing to import."); return 0; }
         if (flags.Contains("--dry-run")) return 0;

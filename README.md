@@ -63,8 +63,8 @@ copy, copy the full path from **Settings → Command line**. In PowerShell put
 - `sessionhopper doctor` checks the setup. `sessionhopper --help` lists the commands.
 - `sessionhopper profiles export "AgentsSessionHopper profiles.json"` saves a portable list.
   Export to `-` for the JSON on stdout. Use `--force` to replace a file.
-- `sessionhopper profiles import "AgentsSessionHopper profiles.json" --dry-run` previews the list.
-  Use `--yes` to confirm in scripts, `--settings` to take over settings, and
+- `sessionhopper profiles import "AgentsSessionHopper profiles.json" --dry-run` previews the list
+  and says when it asks for paid extra usage (add `--json` for scripts). Use `--yes` to confirm in scripts, `--settings` to take over settings, and
   `--allow-paid` to allow the imported permission for paid extra usage.
   `sessionhopper profiles import --undo` restores the previous settings and leaves folders and sign-ins on disk.
 

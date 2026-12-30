@@ -136,6 +136,26 @@ public sealed class ProfileFilesTests
     }
 
     [Fact]
+    public async Task UndoByTheCommandLineTurnsTheButtonOffAlsoAfterARestart()
+    {
+        using var world = Samples.Empty();
+        var page = world.App.Settings.Profiles;
+        world.App.Settings.Go(page);
+        world.App.Settings.WindowOpened();
+        var path = world.Home("portable.json");
+        ProfileFile.Export(new HopperConfig { Profiles = [new("work", world.Home(".claude-work"), true)] }, world.Env.Home).Write(path);
+        var (preview, _) = await page.Files.Import(path);
+        Assert.True((await preview!.Import.Run()).Worked);
+        Assert.True(page.Files.CanUndo);
+
+        ProfileImport.UndoImport(ProfileImport.PlanUndo(world.Env)!, world.Env);
+        world.Model.Refresh();
+        Assert.False(page.Files.CanUndo);
+        // A restarted app reads the same.
+        Assert.False(ProfileImport.HasUndoBackup(world.Env.Paths));
+    }
+
+    [Fact]
     public async Task UndoReportsTheLedgerWarningAfterRestoring()
     {
         using var world = Samples.Empty();

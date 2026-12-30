@@ -32,7 +32,7 @@ internal sealed partial class CommandLine
           sessionhopper profiles [list|import|add <name> [--dir D] [--no-share] [--no-login]
                                   |remove <name>|order a,b,c|export-config-dir <name> on|off]
           sessionhopper profiles export <file>|- [--force]   write a portable profile list (- for stdout)
-          sessionhopper profiles import <file> [--dry-run] [--yes] [--settings] [--allow-paid]
+          sessionhopper profiles import <file> [--dry-run [--json]] [--yes] [--settings] [--allow-paid]
           sessionhopper profiles import --undo [--yes]        undo the latest file import
           sessionhopper profiles label <name> <text>|--clear  display name shown in the app and lists; the name itself never changes
           sessionhopper profiles share <name> [--dry-run]  link history, task lists, /rewind and setup to the first profile

@@ -49,6 +49,19 @@ public sealed class PanelModel : Observable
     /// <summary>Widths in a card: the name, the usage, the sessions button.</summary>
     public const double NameWidth = 83, UsageWidth = 58, SessionsWidth = 96;
 
+    /// <summary>
+    /// The name column of the rows with a bar, for the longest name (<paramref name="widest"/>): <see cref="NameWidth"/>, and more when
+    /// it needs it and the bar keeps 48. Without any sessions button, its room goes to a name that has no other.
+    /// </summary>
+    public static (double Name, bool SessionsSlot) Columns(double widest, bool anySessions)
+    {
+        // The row inside its card and sign, less usage, the smallest bar and its margin.
+        const double most = 326 - UsageWidth - 48 - 6, slot = SessionsWidth + 8;
+        var need = Math.Ceiling(widest) + 8;  // the gap to the bar
+        var keep = anySessions || need <= most - slot;
+        return (Math.Clamp(need, NameWidth, keep ? most - slot : most), keep);
+    }
+
     private readonly AppModel app;
 
     internal PanelModel(AppModel app)

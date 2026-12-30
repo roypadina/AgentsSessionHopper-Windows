@@ -23,6 +23,7 @@ internal static class ProfileFileSheets
         {
             bar.IsEnabled = model.Available;
             undo.Visibility = model.CanUndo ? Visibility.Visible : Visibility.Collapsed;
+            undo.IsEnabled = model.CanUndo;  // off too: a script finds a hidden button
         });
         return bar;
 

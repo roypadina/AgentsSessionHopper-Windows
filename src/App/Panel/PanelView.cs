@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -102,6 +103,9 @@ internal sealed class PanelView : DockPanel
             (row, card) => row.Read(card));
         UpdateRows(profiles, profileRows, model.Profiles, card => card.Name, card => new ProfileRow(model, card.Name),
             (row, card) => row.Read(card));
+        var (nameRoom, sessionsSlot) = PanelModel.Columns(profileRows.Values.Select(row => row.NameWanted()).DefaultIfEmpty().Max(),
+            model.Profiles.Any(card => card.Sessions is not null));
+        foreach (var row in profileRows.Values) row.Columns(nameRoom, sessionsSlot);
 
         if (focus is { IsVisible: true, IsEnabled: true } && !IsKeyboardFocusWithin && IsAncestorOf(focus)) focus.Focus();
         ReadProblem();
@@ -233,6 +237,7 @@ internal sealed class PanelView : DockPanel
         private const double SignSize = 24;
         private readonly Border sign = new() { VerticalAlignment = VerticalAlignment.Top };
         private readonly TextBlock name = Said("", PDFont.BodyStrong);
+        private readonly MiddleCut nameCut;
         private readonly TextBlock usage = Text("", PDFont.Small, PDColor.SecondaryInk);
         private readonly TextBlock email = Said("", PDFont.Small, PDColor.SecondaryInk);
         private readonly TextBlock next = Text("", PDFont.Small, PDColor.SecondaryInk, wrap: true);
@@ -255,13 +260,13 @@ internal sealed class PanelView : DockPanel
                 Content = Fill(sessionTitle, right: Icon(PDGlyph.Down, 10).Margin(3, 0)),
             };
             var top = new Grid { ColumnDefinitions = { nameColumn, barColumn, new() { Width = GridLength.Auto } } };
-            name.Margin = new Thickness(0, 0, 8, 0);
+            nameCut = new MiddleCut(name) { Margin = new Thickness(0, 0, 8, 0) };
             bar.Margin = new Thickness(0, 0, 6, 0);
             usage.TextAlignment = TextAlignment.Right;
             Typography.SetNumeralAlignment(usage, FontNumeralAlignment.Tabular);
             Grid.SetColumn(bar, 1);
             Grid.SetColumn(usage, 2);
-            top.Children.Add(name);
+            top.Children.Add(nameCut);
             top.Children.Add(bar);
             top.Children.Add(usage);
             resetsLine = Fill(resets, left: Icon(Look.Glyph(Symbol.LimitReset), 13, PDColor.SecondaryInk).Margin(0, 0, 5));
@@ -296,7 +301,8 @@ internal sealed class PanelView : DockPanel
                 sign.Child = new PDSign(Look.Colour(value.Role), Look.Icon(value.Symbol), SignSize);
             card = value;
             this.Tip(value.Tip).Named(value.Spoken, value.SpokenValue);
-            Words(name, value.Title, said: true);
+            name.FlowDirection = Direction(value.Title);
+            nameCut.Words = value.Title;
             Words(usage, value.PayPerUse ? value.Spent : value.Usage);
             usage.Width = value.PayPerUse ? double.NaN : PanelModel.UsageWidth;
             nameColumn.Width = value.PayPerUse ? new GridLength(1, GridUnitType.Star) : new GridLength(PanelModel.NameWidth);
@@ -312,11 +318,73 @@ internal sealed class PanelView : DockPanel
             resetsLine.Tip(value.ResetsTip);
             Words(hint, value.Hint);
             sessionTitle.Text = value.Sessions;
-            sessions.Visibility = value.Sessions is null ? Visibility.Hidden : Visibility.Visible;
             // The name stands level with the sign. The button keeps its width only, so a card without one is no taller.
             (sessions.Height, line.MinHeight) = value.Sessions is null ? (0, SignSize) : (26, 26);
             sign.Margin = new Thickness(0, (line.MinHeight - SignSize) / 2, 9, 0);
             if (value.Sessions is { } caption) sessions.Tip(caption).Named(caption);
+        }
+
+        /// <summary>The room the name takes uncut; a row without a bar has its own.</summary>
+        internal double NameWanted() => card is { PayPerUse: false } ? nameCut.Wanted() : 0;
+
+        internal void Columns(double nameRoom, bool sessionsSlot)
+        {
+            if (card is null) return;
+            if (!card.PayPerUse) nameColumn.Width = new GridLength(nameRoom);
+            sessions.Visibility = card.Sessions is not null ? Visibility.Visible : sessionsSlot ? Visibility.Hidden : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>A name, cut in the middle when the room is too small: its end often tells two names apart.</summary>
+    private sealed class MiddleCut : Decorator
+    {
+        private readonly TextBlock block;
+        private string words = "";
+
+        internal MiddleCut(TextBlock block) => Child = this.block = block;
+
+        internal string Words
+        {
+            set
+            {
+                words = value;
+                AutomationProperties.SetName(block, value);
+                InvalidateMeasure();
+            }
+        }
+
+        internal double Wanted()
+        {
+            var width = Measured(words);
+            InvalidateMeasure();
+            return width;
+        }
+
+        private double Measured(string text)
+        {
+            block.Text = text;
+            block.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return block.DesiredSize.Width;
+        }
+
+        protected override Size MeasureOverride(Size room)
+        {
+            var width = Math.Max(0, room.Width);
+            if (Measured(words) > width + 0.5)
+            {
+                // Whole letters only, with their marks.
+                var starts = StringInfo.ParseCombiningCharacters(words);
+                string Cut(int kept) => words[..starts[(kept + 1) / 2]] + "…" + (kept < 2 ? "" : words[starts[^(kept / 2)]..]);
+                var (low, high) = (0, starts.Length - 1);
+                while (low < high)
+                {
+                    var middle = (low + high + 1) / 2;
+                    if (Measured(Cut(middle)) <= width + 0.5) low = middle;
+                    else high = middle - 1;
+                }
+                Measured(Cut(low));
+            }
+            return block.DesiredSize;
         }
     }
 

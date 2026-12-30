@@ -8,6 +8,17 @@ public sealed class PopoverFitTests
 {
     /// <summary>An answered question leaves the panel, wherever it was answered, and the rest stays as it was.</summary>
     [Fact]
+    public void TheNameTakesTheFreeRoomOfItsRow()
+    {
+        Assert.Equal((83.0, true), PanelModel.Columns(40, anySessions: true));
+        Assert.Equal((100.0, true), PanelModel.Columns(91.2, anySessions: true));
+        Assert.Equal((110.0, true), PanelModel.Columns(400, anySessions: true));
+        Assert.Equal((100.0, true), PanelModel.Columns(91.2, anySessions: false));
+        Assert.Equal((160.0, false), PanelModel.Columns(152, anySessions: false));
+        Assert.Equal((214.0, false), PanelModel.Columns(400, anySessions: false));
+    }
+
+    [Fact]
     public async Task TestPopoverContentHangsFromTopAfterCardLeavesWhileOpen()
     {
         using var w = Samples.World();
