@@ -74,6 +74,36 @@ internal static class WindowRooms
             }
             finally { if (window.IsVisible) window.Close(); }
 
+            // On every screen the switch and the buttons are in view without scrolling the window.
+            foreach (var (screen, room) in Screens)
+            {
+                PDScreen.MadeUp = room;
+                var low = WelcomeView.Window(world.App.Welcome, usage);
+                try
+                {
+                    low.ShowActivated = false;
+                    low.Show();
+                    for (var i = 0; i < 4; i++) low.UpdateLayout();
+                    var outer = (ScrollViewer)low.Content;
+                    if (outer.ScrollableHeight > 0.5)
+                        throw new InvalidOperationException($"{screen}: the whole Welcome window scrolls by {outer.ScrollableHeight}.");
+                    var shown = Elements(low).OfType<FrameworkElement>().Where(part => part is CheckBox or Button &&
+                        AutomationProperties.GetName(part) is "Share anonymous usage data" or "Done").ToList();
+                    if (shown.Count != 2) throw new InvalidOperationException($"{screen}: the switch or Done was not found.");
+                    foreach (var part in shown)
+                    {
+                        var at = part.TransformToAncestor(outer).TransformBounds(new Rect(part.RenderSize));
+                        if (at.Top < 0 || at.Bottom > outer.ActualHeight + 0.5)
+                            throw new InvalidOperationException($"{screen}: {AutomationProperties.GetName(part)} at {at} in {outer.ActualHeight}.");
+                    }
+                }
+                finally
+                {
+                    low.Close();
+                    PDScreen.MadeUp = null;
+                }
+            }
+
             return 0;
         }
         catch (Exception e)

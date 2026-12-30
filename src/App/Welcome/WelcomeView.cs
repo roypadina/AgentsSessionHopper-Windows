@@ -14,7 +14,15 @@ internal static class WelcomeView
 
     internal static PDWindow Window(WelcomeModel model, UsageData usage)
     {
-        var window = new PDWindow(model.WindowTitle, Make(model, usage), Width);
+        var sheet = Make(model, usage);
+        var window = new PDWindow(model.WindowTitle, sheet, Width);
+        // The window scrolls as a whole when the screen is too low: the part above the switch and buttons gives up that height instead.
+        var outer = (ScrollViewer)window.Content;
+        var body = (ScrollViewer)((Border)((PDSetupSheet)sheet).Children[^1]).Child;
+        outer.ScrollChanged += (_, _) =>
+        {
+            if (outer.ScrollableHeight > 0.5) body.MaxHeight = Math.Max(0, body.ActualHeight - outer.ScrollableHeight);
+        };
         model.Finished += window.Close;
         window.Activated += (_, _) => model.WindowActivated();
         window.Closed += (_, _) =>
@@ -35,9 +43,9 @@ internal static class WelcomeView
         var icon = new Image { Source = PDLook.AppIcon, Width = 56, Height = 56, VerticalAlignment = VerticalAlignment.Top };
         var heading = Fill(V(4, Text(model.Title, PDFont.Sentence with { Size = 18 }, wrap: true).Heading(1),
             Text(model.Text, PDFont.Body, PDColor.SecondaryInk, wrap: true)), left: icon.Margin(0, 0, 12, 0));
-        var body = V(16, heading, V(16, [.. model.Rows.Select(Row)]),
-            SettingLines.Line(model.OpenAtSignIn, checkBox: true),
-            UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data"), support);
+        var words = V(16, heading, V(16, [.. model.Rows.Select(Row)]), support,
+            SettingLines.Line(model.OpenAtSignIn, checkBox: true)).Margin(24, 24, 24, 0);
+        var body = new ScrollViewer { Content = words, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         var setup = new PDFlow(8, SettingLines.Button(model.SetUp));
         var done = SettingLines.Button(model.Close);
         KeyboardNavigation.SetTabIndex(setup, 0);
@@ -48,8 +56,23 @@ internal static class WelcomeView
         var sheet = new PDSetupSheet("", "", body, [done], leading: setup);
         sheet.Children[0].Visibility = Visibility.Collapsed;
         ((Border)sheet.Children[1]).Padding = new Thickness(24, 16, 24, 24);
-        ((Border)sheet.Children[^1]).Padding = new Thickness(24, 24, 24, 0);
+        ((Border)sheet.Children[^1]).Padding = new Thickness(0);
+        // The usage switch stays with the buttons, under what scrolls: whoever can press one has had it on screen.
+        Border? pinned = null;
+        if (UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data") is { } share)
+        {
+            pinned = new Border { Child = share, Padding = new Thickness(24, 16, 24, 0) };
+            DockPanel.SetDock(pinned, Dock.Bottom);
+            sheet.Children.Insert(sheet.Children.Count - 1, pinned);
+        }
         SheetKeys(sheet, model.Close);
+        if (pinned is not null)
+        {
+            // The keyboard goes through what is read first, then the switch, then the buttons.
+            KeyboardNavigation.SetTabNavigation(pinned, KeyboardNavigationMode.Local);
+            KeyboardNavigation.SetTabIndex(pinned, 1);
+            KeyboardNavigation.SetTabIndex(sheet.Children[1], 2);
+        }
         return sheet;
     }
 
