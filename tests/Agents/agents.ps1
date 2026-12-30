@@ -278,5 +278,16 @@ try {
     foreach ($name in $profileNames) { Check-PluginValidation $name }
     Check-PluginStatus
 } finally {
-    if ([IO.Directory]::Exists($root)) { Remove-Item -LiteralPath $root -Recurse -Force }
+    # A program can stay behind for a moment. Only what runs from this check's own new folder is its own to end.
+    $own = $root + [IO.Path]::DirectorySeparatorChar
+    foreach ($attempt in 1..20) {
+        if (-not [IO.Directory]::Exists($root)) { break }
+        Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($own, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object {
+            Write-Warning "Ending a left-over process of this check: $($_.Name) ($($_.Id))"
+            Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+        }
+        # A folder that stays for 10 seconds is a real leftover: the last failure is the check's.
+        try { Remove-Item -LiteralPath $root -Recurse -Force; break }
+        catch { if ($attempt -eq 20) { throw }; Start-Sleep -Milliseconds 500 }
+    }
 }
