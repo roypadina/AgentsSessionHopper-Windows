@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- The first two numbers: what the Mac app of that version can do. The last one is free here. -->
-    <Version>1.34.6</Version>
+    <Version>1.34.7</Version>
     <Company>Roy Padina</Company>
     <Product>AgentsSessionHopper</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

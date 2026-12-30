@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.34.6] - 2026-12-30
+## [1.34.7] - 2026-12-30
 
 The first public version, a beta. AgentsSessionHopper keeps your own Claude accounts side by side in Claude Code and continues a conversation on another one when an account runs low. It is a tray app and the command `sessionhopper`. It is not affiliated with Anthropic.
 
