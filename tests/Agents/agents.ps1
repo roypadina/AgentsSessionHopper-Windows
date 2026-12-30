@@ -1,5 +1,6 @@
 #Requires -Version 7.2
 
+param([switch]$OutsideCi)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $utf8 = [Text.UTF8Encoding]::new($false)
@@ -14,8 +15,25 @@ $profileNames = 'sample', 'second'
 $plugin = 'agents-session-hopper@padina'
 $label = 'two  spaces "double" ''single'' & % $ שלום'
 $rules = Join-Path $root 'rules input.md'
+$env:SESSIONHOPPER_HOME = $fixtureHome
+$env:SESSIONHOPPER_STATE_DIR = $state
+
+# Everything this check starts goes through here first, also when someone runs only a copy of its functions.
+# A copy of PullPing's check once ran on a Mac, found the real app's command on PATH and wrote test data into it.
+function Assert-TestHome {
+    if (-not $IsWindows) { throw 'REFUSED: this check runs only on Windows.' }
+    if ($env:CI -ne 'true' -and -not $OutsideCi) { throw 'REFUSED: this check runs in CI. On a test PC, never your own, add -OutsideCi.' }
+    foreach ($name in 'SESSIONHOPPER_HOME', 'SESSIONHOPPER_STATE_DIR') {
+        $folder = [Environment]::GetEnvironmentVariable($name)
+        if (-not $root -or -not $folder -or -not $folder.StartsWith($root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "REFUSED: $name must be a made-up folder of this check, not '$folder'."
+        }
+    }
+}
+Assert-TestHome
 
 function Invoke-Checked($Exe, [string[]]$Arguments, [int]$ExitCode = 0) {
+    Assert-TestHome
     $start = [Diagnostics.ProcessStartInfo]::new($Exe)
     $start.UseShellExecute = $false
     $start.WorkingDirectory = $root
@@ -224,8 +242,6 @@ try {
     foreach ($dir in @($bin, $fixtureHome, (Join-Path $root 'fake data'), (Join-Path $root 'codex home'), (Join-Path $root 'claude config'))) {
         $null = [IO.Directory]::CreateDirectory($dir)
     }
-    $env:SESSIONHOPPER_HOME = $fixtureHome
-    $env:SESSIONHOPPER_STATE_DIR = $state
     $env:FAKE_CLAUDE_DIR = Join-Path $root 'fake data'
     $env:CODEX_HOME = Join-Path $root 'codex home'
     $env:CLAUDE_CONFIG_DIR = Join-Path $root 'claude config'
