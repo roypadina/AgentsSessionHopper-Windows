@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using PadinaDesign;
+using PadinaKit;
 
 namespace SessionHopper.App.Screens;
 
@@ -45,13 +46,13 @@ internal static class ProfileFileSheets
             if (!save) return;
 
             var panel = new SaveFileDialog { Filter = Filter, DefaultExt = ".json", FileName = ProfileFile.Filename, OverwritePrompt = true };
-            if (panel.ShowDialog(owner) == true) Refusal(owner, (await model.Save(file, panel.FileName)).Problem);
+            if (FileWindow.Show(panel, owner)) Refusal(owner, (await model.Save(file, panel.FileName)).Problem);
         }
 
         async Task Import(Window owner)
         {
             var panel = new OpenFileDialog { Filter = Filter, Multiselect = false, CheckFileExists = true };
-            if (panel.ShowDialog(owner) != true) return;
+            if (!FileWindow.Show(panel, owner)) return;
             var (import, problem) = await model.Import(panel.FileName);
             if (!owner.IsVisible) return;
             if (import is null) { Refusal(owner, problem); return; }
